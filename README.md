@@ -12,3 +12,5 @@ Topologi: dbserver (MariaDB), webserver (Apache + PHP), nagios_container (Nagios
 1. Buat jaringan Docker: docker network create BizByte
 2. Salin file .env.example menjadi .env di folder mariadb dan webserver lalu sesuaikan nilainya.
 3. Jalankan container berurutan: mariadb, webserver, lalu nagios.
+
+
