@@ -1,0 +1,17 @@
+services:
+  webserver:
+    build: .
+    container_name: webserver
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./html:/var/www/html
+    networks:
+      - BizByte
+
+networks:
+  BizByte:
+    external: true
