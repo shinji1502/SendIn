@@ -7,6 +7,7 @@ Topologi: dbserver (MariaDB), webserver (Apache + PHP), nagios_container (Nagios
 |-----|------|-------|
 | 25523219 | Hideaki Hayyi Shinji | Ketua, Server MariaDB, Webserver & Nagios |
 | 25523279 | Purnama Annisa | Server MariaDB, Webserver & Nagios |
+| 25523083 | Afifah Nur Aini | Konfigurasi Webserver & Nagios |
 
 ## Cara Menjalankan
 1. Buat jaringan Docker: docker network create BizByte
