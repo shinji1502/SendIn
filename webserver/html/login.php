@@ -49,22 +49,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
 </head>
 <body>
 <div class="auth-split">
-  <!-- Left Jet Black Branding Panel -->
+  <!-- Left Jet Black Full-Bleed Branding Panel -->
   <section class="auth-brand">
-    <img src="/assets/images/bg-login.jpg" alt="" class="auth-brand__bg" onerror="this.style.display='none';">
-    <a href="/index.php" aria-label="Beranda SendIn">
-      <?= sendin_render_logo('dark', '38px') ?>
+    <a href="/index.php" aria-label="Beranda SendIn" class="auth-brand__logo">
+      <?= sendin_render_logo('dark', '34px') ?>
     </a>
 
-    <div>
-      <div class="hero__pill" style="margin-bottom:18px;">
-        <span class="overline overline--lime">UMKM STOREFRONT &amp; FLEET MANAGEMENT</span>
-      </div>
-      <h1 class="hero__title" style="margin-bottom:14px;">
+    <div class="auth-brand__body">
+      <h1 class="hero__title" style="margin-bottom:16px;">
         BELANJA UMKM,
         <span>ANTAR INSTAN.</span>
       </h1>
-      <p style="color:var(--color-text-muted);font-size:15px;max-width:460px;">
+      <p class="auth-brand__desc">
         Satu akun terintegrasi untuk Pembeli, Kurir Mitra, dan Admin UMKM Yogyakarta. Tanpa biaya tersembunyi, kurir langsung ditugaskan otomatis.
       </p>
 
@@ -73,14 +69,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
         <li><span class="auth-points__check">✓</span> Tarif otomatis berdasarkan jarak (km) &amp; berat (kg)</li>
         <li><span class="auth-points__check">✓</span> Lacak real-time lengkap dengan foto bukti terima</li>
       </ul>
-    </div>
-
-    <div class="auth-sla-box">
-      <div>
-        <div style="color:var(--color-accent-lime-bright);font-weight:700;font-size:14px;">96,4% Ketepatan Waktu SLA</div>
-        <div style="color:var(--color-text-muted);font-size:12px;">Rata-rata ongkir Rp9.850 area DIY</div>
-      </div>
-      <span style="font-size:12px;font-weight:700;">6 Kurir Online</span>
     </div>
   </section>
 

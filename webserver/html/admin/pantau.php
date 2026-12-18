@@ -29,9 +29,12 @@ require_once __DIR__ . '/../includes/admin-sidebar.php';
   <!-- Right: Live Monitoring Detail Panel -->
   <section class="card" style="display:flex;flex-direction:column;gap:16px;">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-      <div>
-        <h2 class="h2" id="pantau-resi">SND-20261211-0042</h2>
-        <div class="text-secondary" id="pantau-meta" style="font-size:13px;">Budi Santoso (Vario AB 4123 XY) • Rina Wijaya</div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div id="pantau-prod-thumb" class="mini-prod-thumb"></div>
+        <div>
+          <h2 class="h2" id="pantau-resi">SND-20261211-0042</h2>
+          <div class="text-secondary" id="pantau-meta" style="font-size:13px;">Budi Santoso (Vario AB 4123 XY) • Rina Wijaya</div>
+        </div>
       </div>
       <span id="pantau-badge" class="status-badge status-badge--transit">Sedang Menuju Alamat Anda</span>
     </div>

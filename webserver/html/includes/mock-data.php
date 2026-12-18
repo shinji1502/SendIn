@@ -20,22 +20,18 @@ function sendin_current_user(): ?array {
     return $_SESSION['sendin_user'] ?? null;
 }
 
-function sendin_render_logo(string $variant = 'light', string $height = '36px'): string {
+function sendin_image_exists(?string $filename): bool {
+    if (!$filename) return false;
+    $clean = basename($filename);
+    return is_file(__DIR__ . '/../assets/images/' . $clean);
+}
+
+function sendin_render_logo(string $variant = 'light', string $height = '34px'): string {
     $isLight = ($variant === 'light');
-    $src = $isLight ? '/assets/images/logo-light.png' : '/assets/images/logo-dark.png';
+    $src = $isLight ? '/assets/images/logo-light.jpeg' : '/assets/images/logo-dark.jpeg';
     $cls = $isLight ? 'brand-logo--light' : 'brand-logo--dark';
-    $cubeFill = $isLight ? '#0F1115' : '#FFFFFF';
     return '<span class="brand-logo ' . $cls . '">'
-        . '<span class="brand-logo__img-wrap" style="height:' . sendin_h($height) . ';">'
-        . '<img src="' . $src . '" alt="SendIn" class="brand-logo__img" onerror="this.closest(\'.brand-logo\').classList.add(\'is-fallback\');">'
-        . '</span>'
-        . '<span class="brand-logo__fallback">'
-        . '<svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">'
-        . '<path d="M14 2L25 8.2V19.8L14 26L3 19.8V8.2L14 2Z" fill="' . $cubeFill . '"/>'
-        . '<path d="M5 11.5L13.5 16L17.5 13.5L21 15.5L19.5 19.5L13.5 19.5L5 14.8V11.5Z" fill="#B8E62E"/>'
-        . '</svg>'
-        . '<span>SendIn</span>'
-        . '</span>'
+        . '<img src="' . $src . '" alt="SendIn" class="brand-logo__img" style="height:' . sendin_h($height) . ';">'
         . '</span>';
 }
 
@@ -53,7 +49,7 @@ $SENDIN_MOCK_PRODUCTS = [
         'rating' => 4.9,
         'sold' => 128,
         'active' => true,
-        'image' => 'kopi-robusta.jpg',
+        'image' => 'kopi-robusta.jpeg',
         'description' => 'Kopi robusta sangrai medium asli lereng Merapi, dikemas vakum 250g siap kirim cepat dari gerai UMKM.'
     ],
     [
@@ -69,7 +65,7 @@ $SENDIN_MOCK_PRODUCTS = [
         'rating' => 4.8,
         'sold' => 94,
         'active' => true,
-        'image' => 'sepatu-batik.jpg',
+        'image' => 'sepatu-batik.jpeg',
         'description' => 'Sepatu kanvas motif batik vulkanisir buatan pengrajin lokal Yogyakarta. Sol karet anti-selip, insole empuk untuk aktivitas harian.'
     ],
     [
@@ -85,7 +81,7 @@ $SENDIN_MOCK_PRODUCTS = [
         'rating' => 4.9,
         'sold' => 210,
         'active' => true,
-        'image' => 'tas-rajut.jpg',
+        'image' => 'tas-rajut.jpeg',
         'description' => 'Tas rajut tangan benang nilon premium karya pengrajin UMKM Bantul, kuat dan cocok untuk gaya kasual maupun santai.'
     ],
     [
@@ -101,7 +97,7 @@ $SENDIN_MOCK_PRODUCTS = [
         'rating' => 4.9,
         'sold' => 340,
         'active' => true,
-        'image' => 'sambal-cumi.jpg',
+        'image' => 'sambal-cumi.jpeg',
         'description' => 'Sambal cumi asin rumahan pedas gurih dimasak segar setiap pagi tanpa pengawet, botol kaca segel rapat.'
     ],
     [
@@ -117,24 +113,8 @@ $SENDIN_MOCK_PRODUCTS = [
         'rating' => 4.8,
         'sold' => 76,
         'active' => true,
-        'image' => 'outer-batik.jpg',
+        'image' => 'outer-batik.jpeg',
         'description' => 'Outer batik cap motif kontemporer berbahan katun primisima adem, nyaman dipakai kuliah maupun kerja.'
-    ],
-    [
-        'id' => 6,
-        'name' => 'Lilin Aromaterapi Kayu Manis',
-        'category' => 'Rumah Tangga',
-        'store' => 'Sari Home',
-        'store_address' => 'Jl. Gejayan 12, Sleman',
-        'coords' => [-7.7742, 110.3895],
-        'price' => 58000,
-        'weight_gram' => 300,
-        'stock' => 15,
-        'rating' => 4.7,
-        'sold' => 63,
-        'active' => true,
-        'image' => 'lilin-aromaterapi.jpg',
-        'description' => 'Lilin soy wax alami aroma kayu manis & vanila hangat, waktu bakar hingga 30 jam dalam jar keramik lokal.'
     ]
 ];
 
@@ -153,7 +133,7 @@ $SENDIN_MOCK_ORDERS = [
         'date' => '11 Des 2026',
         'productId' => 2,
         'productName' => 'Sepatu Batik Lokal',
-        'productImage' => 'sepatu-batik.jpg',
+        'productImage' => 'sepatu-batik.jpeg',
         'storeName' => 'Andi Footwear',
         'storeAddress' => 'Jl. Malioboro 40, Yogyakarta',
         'storeCoords' => [-7.7926, 110.3658],
@@ -188,7 +168,7 @@ $SENDIN_MOCK_ORDERS = [
         'date' => '11 Des 2026',
         'productId' => 1,
         'productName' => 'Kopi Robusta Nusantara 250g',
-        'productImage' => 'kopi-robusta.jpg',
+        'productImage' => 'kopi-robusta.jpeg',
         'storeName' => 'Kopi Raka',
         'storeAddress' => 'Jl. Jakal Km 9, Sleman',
         'storeCoords' => [-7.7215, 110.3982],
@@ -221,7 +201,7 @@ $SENDIN_MOCK_ORDERS = [
         'date' => '11 Des 2026',
         'productId' => 5,
         'productName' => 'Outer Batik Casual',
-        'productImage' => 'outer-batik.jpg',
+        'productImage' => 'outer-batik.jpeg',
         'storeName' => 'Andi Batik',
         'storeAddress' => 'Jl. Malioboro 40, Yogyakarta',
         'storeCoords' => [-7.7926, 110.3658],
@@ -254,7 +234,7 @@ $SENDIN_MOCK_ORDERS = [
         'date' => '09 Des 2026',
         'productId' => 3,
         'productName' => 'Tas Rajut Handmade Jogja',
-        'productImage' => 'tas-rajut.jpg',
+        'productImage' => 'tas-rajut.jpeg',
         'storeName' => 'Dewi Craft',
         'storeAddress' => 'Jl. Parangtritis 8, Bantul',
         'storeCoords' => [-7.8265, 110.3652],
@@ -302,10 +282,21 @@ $SENDIN_SLA_TREND = [
     ['day' => 'Min', 'pct' => 96.4, 'today' => true]
 ];
 
+foreach ($SENDIN_MOCK_PRODUCTS as &$prodItem) {
+    $prodItem['imageExists'] = sendin_image_exists($prodItem['image']);
+}
+unset($prodItem);
+
+$SENDIN_AVAILABLE_IMAGES = array_values(array_map(
+    'basename',
+    glob(__DIR__ . '/../assets/images/*.{jpeg,jpg,png,webp}', GLOB_BRACE) ?: []
+));
+
 $SENDIN_SEED_JSON = json_encode([
     'products' => $SENDIN_MOCK_PRODUCTS,
     'orders' => $SENDIN_MOCK_ORDERS,
     'couriers' => $SENDIN_MOCK_COURIERS,
     'tariff' => $SENDIN_MOCK_TARIFF,
-    'slaTrend' => $SENDIN_SLA_TREND
+    'slaTrend' => $SENDIN_SLA_TREND,
+    'availableImages' => $SENDIN_AVAILABLE_IMAGES
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

@@ -31,12 +31,27 @@
     setTimeout(() => el.remove(), 3200);
   }
 
+  function productFallbackHtml(alt) {
+    return `<div class="img-fallback" style="background:linear-gradient(145deg,#F5F6F8 0%,#E8ECEF 100%);">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="1.7" aria-hidden="true">
+          <path d="M12 3c1.2 1.6 1.8 2.8 1.8 3.8a1.8 1.8 0 1 1-3.6 0C10.2 5.8 10.8 4.6 12 3Z" fill="#B8E62E"/>
+          <rect x="7" y="10" width="10" height="11" rx="2.5" fill="#FFFFFF" stroke="#0F1115"/>
+          <path d="M10 14h4M10 17h4" stroke="#4D7C0F" stroke-linecap="round"/>
+        </svg>
+        <span style="color:#4B5563;">${escapeHtml(alt)}</span>
+      </div>`;
+  }
+
   function productImageHtml(imgFile, alt) {
-    const src = `/assets/images/${escapeHtml(imgFile)}`;
+    const cleanFile = Store.normalizeImageExt(imgFile);
+    if (!cleanFile || !Store.hasImage(cleanFile)) {
+      return productFallbackHtml(alt);
+    }
+    const src = `/assets/images/${escapeHtml(cleanFile)}`;
     return `<img src="${src}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
       <div class="img-fallback" style="display:none;">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="1.8"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
-        <span>${escapeHtml(imgFile)}</span>
+        <span>${escapeHtml(alt)}</span>
       </div>`;
   }
 
@@ -547,9 +562,12 @@
               </div>
             </div>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;">
-            <span>${ord.qty}× ${escapeHtml(ord.productName)} (${ord.weightGram}g)</span>
-            <strong class="text-accent">Ongkir ${Store.formatRp(ord.shippingFee)}</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div class="mini-prod-thumb">${productImageHtml(ord.productImage, ord.productName)}</div>
+              <span style="font-weight:500;">${ord.qty}× ${escapeHtml(ord.productName)} (${ord.weightGram}g)</span>
+            </div>
+            <strong class="text-accent" style="flex-shrink:0;">Ongkir ${Store.formatRp(ord.shippingFee)}</strong>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${ctaHtml}
@@ -777,7 +795,15 @@
       tbl.innerHTML = state.orders.slice(0, 6).map(o => `
         <tr>
           <td><strong>${escapeHtml(o.resi)}</strong></td>
-          <td>${escapeHtml(o.productName)} <span class="text-secondary">(${escapeHtml(o.storeName)})</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="mini-prod-thumb" style="width:36px;height:36px;">${productImageHtml(o.productImage, o.productName)}</div>
+              <div>
+                <strong>${escapeHtml(o.productName)}</strong>
+                <div class="text-secondary" style="font-size:11px;">${escapeHtml(o.storeName)}</div>
+              </div>
+            </div>
+          </td>
           <td class="text-secondary">${escapeHtml(o.courierName)}</td>
           <td><strong>${Store.formatRp(o.shippingFee)}</strong></td>
           <td><span class="status-badge ${Store.statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
@@ -804,6 +830,8 @@
 
     function renderDetail(ord) {
       if (!ord) return;
+      const thumbSlot = document.getElementById('pantau-prod-thumb');
+      if (thumbSlot) thumbSlot.innerHTML = productImageHtml(ord.productImage, ord.productName);
       document.getElementById('pantau-resi').textContent = ord.resi;
       document.getElementById('pantau-meta').textContent = `${ord.courierName} (${ord.courierVehicle}) • ${ord.buyerName}`;
       const bd = document.getElementById('pantau-badge');
@@ -861,8 +889,13 @@
             <strong>${Store.formatRp(o.shippingFee)}</strong>
           </div>
           <div><span class="status-badge ${Store.statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></div>
-          <div style="font-size:13px;">${escapeHtml(o.productName)} (${escapeHtml(o.storeName)})</div>
-          <div class="text-secondary" style="font-size:12px;">Kurir Auto-Assigned: ${escapeHtml(o.courierName)}</div>
+          <div style="display:flex;align-items:center;gap:10px;width:100%;">
+            <div class="mini-prod-thumb" style="width:40px;height:40px;">${productImageHtml(o.productImage, o.productName)}</div>
+            <div style="min-width:0;">
+              <div style="font-size:13px;font-weight:600;">${escapeHtml(o.productName)} (${escapeHtml(o.storeName)})</div>
+              <div class="text-secondary" style="font-size:12px;">Kurir Auto-Assigned: ${escapeHtml(o.courierName)}</div>
+            </div>
+          </div>
         </button>
       `).join('');
 
@@ -1051,7 +1084,7 @@
         <tr>
           <td>
             <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:44px;height:44px;border-radius:8px;overflow:hidden;background:var(--color-bg-surface);flex-shrink:0;">
+              <div class="mini-prod-thumb">
                 ${productImageHtml(p.image, p.name)}
               </div>
               <div>
@@ -1118,7 +1151,7 @@
     document.getElementById('add-product-btn')?.addEventListener('click', () => {
       form.reset();
       document.getElementById('p-id').value = '';
-      document.getElementById('p-image').value = 'kopi-robusta.jpg';
+      document.getElementById('p-image').value = 'kopi-robusta.jpeg';
       document.getElementById('prod-modal-title').textContent = 'Tambah Produk UMKM';
       dlg.showModal();
     });
@@ -1132,7 +1165,7 @@
         price: Number(document.getElementById('p-price').value) || 0,
         weight_gram: Number(document.getElementById('p-weight').value) || 250,
         stock: Number(document.getElementById('p-stock').value) || 10,
-        image: document.getElementById('p-image').value.trim() || 'kopi-robusta.jpg',
+        image: document.getElementById('p-image').value.trim() || 'kopi-robusta.jpeg',
         description: document.getElementById('p-desc').value.trim()
       });
       dlg.close();

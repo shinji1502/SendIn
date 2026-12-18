@@ -54,7 +54,7 @@ require_once __DIR__ . '/../includes/admin-sidebar.php';
 
     <div class="form-group">
       <label class="form-label" for="p-image">File Foto Produk (di assets/images/)</label>
-      <input class="form-input" id="p-image" type="text" value="kopi-robusta.jpg" placeholder="kopi-robusta.jpg">
+      <input class="form-input" id="p-image" type="text" value="kopi-robusta.jpeg" placeholder="kopi-robusta.jpeg">
     </div>
 
     <div class="form-group">

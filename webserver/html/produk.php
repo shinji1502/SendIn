@@ -28,12 +28,24 @@ require_once __DIR__ . '/includes/header.php';
       <!-- Left: Product Gallery & Store Info -->
       <div>
         <div class="product-gallery">
+          <?php if (sendin_image_exists($product['image'])): ?>
           <img src="/assets/images/<?= sendin_h($product['image']) ?>" alt="<?= sendin_h($product['name']) ?>" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
           <div class="img-fallback" style="display:none;">
             <strong style="font-size:14px;color:var(--color-text-primary);"><?= sendin_h($product['name']) ?></strong>
-            <span>assets/images/<?= sendin_h($product['image']) ?></span>
+            <span><?= sendin_h($product['store']) ?> • <?= sendin_h($product['category']) ?></span>
           </div>
-          <div style="position:absolute;top:16px;left:16px;">
+          <?php else: ?>
+          <div class="img-fallback" style="background:linear-gradient(145deg,#F5F6F8 0%,#E8ECEF 100%);">
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="1.6" aria-hidden="true">
+              <path d="M12 3c1.2 1.6 1.8 2.8 1.8 3.8a1.8 1.8 0 1 1-3.6 0C10.2 5.8 10.8 4.6 12 3Z" fill="#B8E62E"/>
+              <rect x="7" y="10" width="10" height="11" rx="2.5" fill="#FFFFFF" stroke="#0F1115"/>
+              <path d="M10 14h4M10 17h4" stroke="#4D7C0F" stroke-linecap="round"/>
+            </svg>
+            <strong style="font-size:15px;color:var(--color-text-primary);margin-top:4px;"><?= sendin_h($product['name']) ?></strong>
+            <span style="font-size:12px;color:var(--color-text-secondary);"><?= sendin_h($product['store']) ?> • <?= sendin_h($product['category']) ?></span>
+          </div>
+          <?php endif; ?>
+          <div style="position:absolute;top:16px;left:16px;z-index:2;">
             <span class="pill-weight" style="padding:6px 12px;font-size:12px;">Berat Paket: <?= (int)$product['weight_gram'] ?>g (<?= number_format($product['weight_gram'] / 1000, 1, ',', '.') ?> kg)</span>
           </div>
         </div>

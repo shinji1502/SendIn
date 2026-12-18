@@ -5,70 +5,23 @@ require_once __DIR__ . '/includes/header.php';
 ?>
 
 <main>
-  <!-- Hero Banner: Jet Black & Electric Lime Editorial -->
-  <section class="hero">
-    <div class="hero__slash" aria-hidden="true"></div>
-    <div class="hero__watermark" aria-hidden="true">KIRIM<br>CEPAT</div>
-
+  <!-- Hero Banner: Full-Bleed Jet Black & Electric Lime Editorial -->
+  <section class="hero-banner">
     <div class="container">
-      <div class="hero__grid">
-        <div>
-          <div class="hero__pill">
-            <span class="announcement-bar__dot" aria-hidden="true"></span>
-            <span class="overline overline--lime">STOREFRONT UMKM JOGJA • AUTO-ASSIGN KURIR</span>
-          </div>
+      <div class="hero-banner__content">
+        <h1 class="hero__title">
+          KIRIM CEPAT<br>PRODUK UMKM
+          <span>LOKAL.</span>
+        </h1>
 
-          <h1 class="hero__title">
-            KIRIM CEPAT<br>PRODUK UMKM
-            <span>LOKAL.</span>
-          </h1>
+        <p class="hero__desc">
+          Belanja kuliner, fashion, dan kerajinan asli UMKM Yogyakarta. Begitu Anda membeli, kurir terdekat langsung menjemput &amp; mengantar real-time.
+        </p>
 
-          <p class="hero__desc">
-            Belanja kuliner, fashion, dan kerajinan asli UMKM Yogyakarta. Begitu Anda membeli, kurir terdekat langsung menjemput &amp; mengantar real-time dengan bukti foto serah terima.
-          </p>
-
-          <div class="hero__ctas">
-            <a href="#katalog" class="btn btn-primary btn-lg">Belanja Sekarang →</a>
-            <a href="/lacak.php" class="btn btn-outline-light btn-lg">Lacak Kiriman</a>
-          </div>
+        <div class="hero__ctas">
+          <a href="#katalog" class="btn btn-primary btn-lg">Belanja Sekarang →</a>
+          <a href="/lacak.php" class="btn btn-outline-light btn-lg">Lacak Kiriman</a>
         </div>
-
-        <div class="hero__showcase">
-          <div class="hero__float-top">
-            <span class="hero__float-icon" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="2.2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
-            </span>
-            <div>
-              <div style="font-weight:700;font-size:13px;">Kurir Terdekat Otomatis • 12 Menit</div>
-              <div style="font-size:11px;color:var(--color-text-secondary);">Budi Santoso (Vario AB 4123 XY)</div>
-            </div>
-          </div>
-
-          <div class="hero__card">
-            <div class="hero__card-img">
-              <img src="/assets/images/hero-umkm.jpg" alt="Produk UMKM Pilihan SendIn" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-              <div class="img-fallback" style="display:none;background:#13161C;color:#9CA3AF;">
-                <span style="color:#C5F82A;font-size:13px;">hero-umkm.jpg</span>
-                <span>Sepatu Batik &amp; Produk UMKM Pilihan</span>
-              </div>
-            </div>
-            <div class="hero__card-meta">
-              <div>
-                <div style="font-family:var(--font-display);font-weight:700;font-size:16px;">Sepatu Batik Lokal</div>
-                <div style="font-size:12px;color:var(--color-text-muted);">Andi Footwear • 800g • Siap Jemput</div>
-              </div>
-              <div style="font-family:var(--font-display);font-weight:800;font-size:17px;color:var(--color-accent-lime-bright);">Rp249.000</div>
-            </div>
-          </div>
-
-          <div class="hero__float-bottom">✓ Ongkir Otomatis Rp9.500 • SLA 96,4%</div>
-        </div>
-      </div>
-
-      <div class="hero__pager" aria-hidden="true">
-        <span>01</span>
-        <span class="hero__pager-line"></span>
-        <span style="color:var(--color-text-muted);font-weight:500;">02 &nbsp; 03</span>
       </div>
     </div>
   </section>
@@ -167,27 +120,24 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </section>
 
-  <!-- Split Highlight Banners -->
+  <!-- Split Highlight Banners (Full-Bleed Backgrounds) -->
   <section class="section" style="padding-top:12px;">
     <div class="container">
       <div class="split-banners">
-        <div class="promo-banner">
-          <img src="/assets/images/banner-produk-baru.jpg" alt="" class="promo-banner__bg" onerror="this.style.display='none';">
+        <div class="promo-banner promo-banner--new">
           <div class="promo-banner__content">
             <span class="overline overline--lime">KURASI TERBARU JOGJA</span>
             <h3 class="h2">Produk Baru Minggu Ini</h3>
-            <p style="color:var(--color-text-muted);font-size:14px;">Kopi sangrai, batik kasual, hingga lilin aromaterapi langsung dari gerai UMKM.</p>
+            <p class="promo-banner__desc">Kopi sangrai, batik kasual, hingga tas rajut handmade langsung dari gerai UMKM.</p>
             <a href="#katalog" class="btn btn-white btn-sm" style="margin-top:8px;">Jelajahi Katalog →</a>
           </div>
         </div>
 
-        <div class="promo-banner">
-          <img src="/assets/images/banner-kurir.jpg" alt="" class="promo-banner__bg" onerror="this.style.display='none';">
-          <div class="promo-banner__metric" aria-hidden="true">12 MNT</div>
+        <div class="promo-banner promo-banner--kurir">
           <div class="promo-banner__content">
             <span class="overline overline--lime">AUTO-ASSIGN KURIR TERDEKAT</span>
             <h3 class="h2">Langsung Dijemput Kurir</h3>
-            <p style="color:var(--color-text-muted);font-size:14px;">Tanpa menunggu konfirmasi manual. Lacak posisi kurir &amp; terima bukti foto paket.</p>
+            <p class="promo-banner__desc">Tanpa menunggu konfirmasi manual. Lacak posisi kurir &amp; terima bukti foto paket.</p>
             <a href="/produk.php?id=2" class="btn btn-primary btn-sm" style="margin-top:8px;">Belanja Sekarang →</a>
           </div>
         </div>

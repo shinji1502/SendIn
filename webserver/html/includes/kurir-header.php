@@ -31,7 +31,7 @@ $compactHeader = $compactHeader ?? false;
       <div class="kurir-nav__left" style="justify-content:space-between;width:auto;">
         <div style="display:flex;align-items:center;gap:12px;">
           <a href="/kurir/index.php" aria-label="Beranda Kurir">
-            <?= sendin_render_logo('dark', '32px') ?>
+            <?= sendin_render_logo('dark', '34px') ?>
           </a>
           <span class="kurir-badge">KURIR MITRA</span>
         </div>

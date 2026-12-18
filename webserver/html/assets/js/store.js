@@ -6,7 +6,22 @@
 (function (global) {
   'use strict';
 
-  const STORAGE_KEY = 'sendin_state_v1';
+  const STORAGE_KEY = 'sendin_state_v3';
+
+  function normalizeImageExt(file) {
+    if (!file || typeof file !== 'string') return '';
+    return file.replace(/\.jpg$/i, '.jpeg');
+  }
+
+  function hasImage(file) {
+    const avail = global.SENDIN_SEED && Array.isArray(global.SENDIN_SEED.availableImages)
+      ? global.SENDIN_SEED.availableImages
+      : null;
+    if (!file) return false;
+    const clean = normalizeImageExt(file);
+    if (!avail) return true;
+    return avail.includes(clean) || avail.includes(file);
+  }
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -65,6 +80,21 @@
         save(init);
         return init;
       }
+      // Ensure any cached .jpg filenames migrate cleanly to .jpeg
+      let mutated = false;
+      parsed.products.forEach(p => {
+        if (p.image && /\.jpg$/i.test(p.image)) {
+          p.image = normalizeImageExt(p.image);
+          mutated = true;
+        }
+      });
+      parsed.orders.forEach(o => {
+        if (o.productImage && /\.jpg$/i.test(o.productImage)) {
+          o.productImage = normalizeImageExt(o.productImage);
+          mutated = true;
+        }
+      });
+      if (mutated) save(parsed);
       return parsed;
     } catch (e) {
       return getDefaultState();
@@ -348,6 +378,8 @@
     load,
     save,
     resetDemo,
+    hasImage,
+    normalizeImageExt,
     formatRp,
     formatKm,
     formatKg,
