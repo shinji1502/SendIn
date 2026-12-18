@@ -32,7 +32,7 @@ $includeLeaflet = $includeLeaflet ?? false;
   <div style="display:flex;align-items:center;gap:10px;">
     <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--color-bg-dark-elevated);border:1px solid var(--color-border-dark);font-size:11px;font-weight:600;">
       <span style="width:7px;height:7px;border-radius:50%;background:var(--color-accent-lime-bright);"></span>
-      6 Online
+      <span data-online-couriers-short><?= (int)($SENDIN_LIVE_KPIS['onlineCouriers'] ?? 0) ?> Online</span>
     </span>
     <a href="/index.php" style="font-size:12px;color:var(--color-text-muted);">Toko</a>
   </div>
@@ -59,7 +59,7 @@ $includeLeaflet = $includeLeaflet ?? false;
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
             <span>Pantau Pengiriman</span>
           </span>
-          <span class="admin-nav-badge">28</span>
+          <span class="admin-nav-badge" data-active-order-count><?= (int)($SENDIN_LIVE_KPIS['activeOrders'] ?? 0) ?></span>
         </a>
         <a href="/admin/produk.php" class="admin-nav-item <?= $adminNav === 'produk' ? 'is-active' : '' ?>">
           <span class="admin-nav-item__left">
