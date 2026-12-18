@@ -1,0 +1,101 @@
+/* ==========================================================================
+   SendIn Design System Tokens (from Figma Page 00 — Design System & Components)
+   Pure CSS3 Custom Properties — Responsive Desktop 1440px + Mobile 390px
+   ========================================================================== */
+
+:root {
+  /* Primitives */
+  --sendin-prim-white: #FFFFFF;
+  --sendin-prim-gray-50: #F9FAFB;
+  --sendin-prim-gray-100: #F5F6F8;
+  --sendin-prim-gray-200: #E5E7EB;
+  --sendin-prim-gray-300: #D1D5DB;
+  --sendin-prim-gray-400: #9CA3AF;
+  --sendin-prim-gray-500: #6B7280;
+  --sendin-prim-gray-700: #374151;
+  --sendin-prim-jet-900: #0F1115;
+  --sendin-prim-jet-800: #181B22;
+  --sendin-prim-jet-700: #252A34;
+  --sendin-prim-lime-400: #C5F82A;
+  --sendin-prim-lime-500: #B8E62E;
+  --sendin-prim-lime-600: #9AC919;
+  --sendin-prim-lime-100: #F2FCD4;
+  --sendin-prim-lime-800: #4D7C0F;
+
+  /* Semantic Backgrounds */
+  --color-bg-canvas: var(--sendin-prim-white);
+  --color-bg-surface: var(--sendin-prim-gray-100);
+  --color-bg-subtle: var(--sendin-prim-gray-50);
+  --color-bg-dark: var(--sendin-prim-jet-900);
+  --color-bg-dark-elevated: var(--sendin-prim-jet-800);
+
+  /* Semantic Accents */
+  --color-accent-lime: var(--sendin-prim-lime-500);
+  --color-accent-lime-bright: var(--sendin-prim-lime-400);
+  --color-accent-lime-hover: var(--sendin-prim-lime-600);
+  --color-accent-lime-soft: var(--sendin-prim-lime-100);
+
+  /* Semantic Text */
+  --color-text-primary: var(--sendin-prim-jet-900);
+  --color-text-secondary: var(--sendin-prim-gray-500);
+  --color-text-muted: var(--sendin-prim-gray-400);
+  --color-text-inverse: var(--sendin-prim-white);
+  --color-text-accent-on-white: var(--sendin-prim-lime-800);
+
+  /* Semantic Borders */
+  --color-border-default: var(--sendin-prim-gray-200);
+  --color-border-strong: var(--sendin-prim-gray-300);
+  --color-border-dark: var(--sendin-prim-jet-700);
+
+  /* Status Colors (5 Order Statuses) */
+  --color-status-waiting-bg: #FEF3C7;
+  --color-status-waiting-text: #B45309;
+  --color-status-waiting-dot: #D97706;
+
+  --color-status-pickup-bg: #DBEAFE;
+  --color-status-pickup-text: #1D4ED8;
+  --color-status-pickup-dot: #2563EB;
+
+  --color-status-transit-bg: var(--color-accent-lime);
+  --color-status-transit-text: var(--color-text-primary);
+  --color-status-transit-dot: var(--color-text-primary);
+
+  --color-status-done-bg: #D1FAE5;
+  --color-status-done-text: #047857;
+  --color-status-done-dot: #059669;
+
+  --color-status-cancel-bg: #FEE2E2;
+  --color-status-cancel-text: #B91C1C;
+  --color-status-cancel-dot: #DC2626;
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Spacing Scale */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-2xl: 32px;
+  --spacing-3xl: 48px;
+  --spacing-4xl: 64px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Elevation Shadows */
+  --shadow-card: 0 4px 16px rgba(15, 17, 21, 0.06);
+  --shadow-float: 0 12px 32px -4px rgba(15, 17, 21, 0.14);
+  --shadow-lime: 0 8px 24px -4px rgba(184, 230, 46, 0.34);
+
+  /* Layout */
+  --container-max: 1312px;
+  --sidebar-width: 260px;
+  --transition-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}

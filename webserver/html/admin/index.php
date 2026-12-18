@@ -1,0 +1,117 @@
+<?php
+$pageTitle = 'Dashboard SLA & Ringkasan Operasional — Admin SendIn';
+$adminNav = 'sla';
+require_once __DIR__ . '/../includes/admin-sidebar.php';
+?>
+
+<div class="admin-page-head">
+  <div>
+    <h1 class="h1">Dashboard SLA &amp; Ringkasan Operasional</h1>
+    <p class="text-secondary" style="margin-top:4px;">Pemantauan ketepatan waktu, ongkir otomatis, dan armada kurir aktif area DIY.</p>
+  </div>
+  <a href="/admin/produk.php" class="btn btn-primary">+ Tambah Produk UMKM</a>
+</div>
+
+<!-- 4 Bento KPI Cards -->
+<section class="bento-kpi-grid" aria-label="Ringkasan KPI SLA">
+  <article class="kpi-card">
+    <span class="text-secondary" style="font-size:13px;">Ketepatan Waktu (On-Time)</span>
+    <div class="kpi-card__val">96,4%</div>
+    <span class="kpi-pill kpi-pill--lime">Target ≥95% ✓</span>
+    <span class="text-secondary" style="font-size:12px;">312 kiriman minggu ini</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="text-secondary" style="font-size:13px;">Rata-rata Ongkir</span>
+    <div class="kpi-card__val" id="kpi-avg-fee">Rp9.850</div>
+    <span class="kpi-pill kpi-pill--soft">Target ≤Rp10.200 ✓</span>
+    <span class="text-secondary" style="font-size:12px;">Hemat dari batas SLA</span>
+  </article>
+
+  <article class="kpi-card kpi-card--dark">
+    <span style="font-size:13px;color:var(--color-text-muted);">Kiriman Aktif</span>
+    <div class="kpi-card__val text-lime" id="kpi-active-count">28 Paket</div>
+    <span class="kpi-pill kpi-pill--dark" id="kpi-online-couriers">6 Kurir Online</span>
+    <span style="font-size:12px;color:var(--color-text-muted);">Auto-assign kurir aktif</span>
+  </article>
+
+  <article class="kpi-card">
+    <span class="text-secondary" style="font-size:13px;">Sengketa Aktif</span>
+    <div class="kpi-card__val">0 Kasus</div>
+    <span class="kpi-pill kpi-pill--emerald">Selesai &lt;1 hari</span>
+    <span class="text-secondary" style="font-size:12px;">Audit bukti foto 100%</span>
+  </article>
+</section>
+
+<!-- Middle Row: 7-Day SLA Chart + Active Couriers -->
+<div class="admin-mid-grid">
+  <section class="card" style="display:flex;flex-direction:column;gap:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 class="h3">Tren Ketepatan Waktu SLA (7 Hari)</h2>
+      <span class="text-secondary" style="font-size:12px;font-weight:600;">5 – 11 Des 2026</span>
+    </div>
+
+    <div class="sla-chart" role="img" aria-label="Grafik batang ketepatan waktu SLA 7 hari terakhir di atas 95 persen">
+      <span class="sla-chart__target-label">Target ≥95%</span>
+      <div class="sla-chart__target" aria-hidden="true"></div>
+      <?php foreach ($SENDIN_SLA_TREND as $pt):
+        $heightPct = max(25, min(95, ($pt['pct'] - 90) * 10));
+      ?>
+      <div class="sla-bar-col <?= $pt['today'] ? 'sla-bar-col--today' : '' ?>">
+        <span class="sla-bar__pct"><?= number_format($pt['pct'], 1, ',', '.') ?>%</span>
+        <div class="sla-bar <?= $pt['today'] ? 'sla-bar--today' : '' ?>" style="height:<?= round($heightPct) ?>%;"></div>
+        <span class="sla-bar__day"><?= sendin_h($pt['day']) ?></span>
+      </div>
+      <?php endforeach; ?>
+    </div>
+  </section>
+
+  <section class="card" style="display:flex;flex-direction:column;gap:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 class="h3">Status Kurir Aktif</h2>
+      <a href="/admin/kurir-tarif.php" class="text-accent" style="font-size:12px;font-weight:700;">Kelola →</a>
+    </div>
+    <div id="admin-active-couriers" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+</div>
+
+<!-- Bottom: Recent Shipments Table -->
+<section class="card" style="display:flex;flex-direction:column;gap:14px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+    <h2 class="h3">Pengiriman Terbaru</h2>
+    <a href="/admin/pantau.php" class="text-accent" style="font-size:12px;font-weight:700;">Lihat Semua di Pantau Pengiriman →</a>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>No. Resi</th>
+          <th>Produk &amp; UMKM</th>
+          <th>Kurir (Auto)</th>
+          <th>Ongkir</th>
+          <th>Status</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="admin-recent-tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- Mobile Admin Bottom Nav -->
+<nav class="admin-mobile-bottomnav" aria-label="Navigasi Admin Mobile">
+  <a href="/admin/index.php" class="is-active"><span class="admin-mobile-bottomnav__pill">📊</span><span>SLA</span></a>
+  <a href="/admin/pantau.php"><span class="admin-mobile-bottomnav__pill">📍</span><span>Pantau</span></a>
+  <a href="/admin/produk.php"><span class="admin-mobile-bottomnav__pill">📦</span><span>Produk</span></a>
+  <a href="/admin/kurir-tarif.php"><span class="admin-mobile-bottomnav__pill">🛵</span><span>Kurir</span></a>
+</nav>
+
+<script>window.SENDIN_SEED = <?= $SENDIN_SEED_JSON ?>;</script>
+<script src="/assets/js/store.js"></script>
+<script src="/assets/js/app.js"></script>
+</body>
+</html>

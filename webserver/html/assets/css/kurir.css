@@ -1,0 +1,398 @@
+/* ==========================================================================
+   SendIn — Portal Kurir Mitra Styles (Mobile-First 390px + Desktop 1440px)
+   ========================================================================== */
+
+.kurir-header {
+  background: var(--color-bg-dark);
+  color: var(--color-text-inverse);
+  position: sticky;
+  top: 0;
+  z-index: 60;
+}
+
+.kurir-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block: 16px;
+}
+
+.kurir-nav__left {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+/* .kurir-badge defined in style.css */
+
+.kurir-nav__links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kurir-nav__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.kurir-nav__link.is-active,
+.kurir-nav__link:hover {
+  background: var(--color-bg-dark-elevated);
+  color: var(--color-text-inverse);
+}
+
+.kurir-nav__right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Prominent Electric Lime Online Toggle */
+.online-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px 9px 16px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-lime);
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background var(--transition-fast);
+}
+
+.online-toggle.is-offline {
+  background: var(--color-bg-dark-elevated);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-dark);
+}
+
+.online-toggle__switch {
+  width: 40px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-dark);
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  transition: justify-content var(--transition-fast);
+}
+
+.online-toggle.is-offline .online-toggle__switch {
+  background: var(--color-border-dark);
+  justify-content: flex-start;
+}
+
+.online-toggle__knob {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-accent-lime-bright);
+}
+
+.online-toggle.is-offline .online-toggle__knob {
+  background: var(--color-text-muted);
+}
+
+.kurir-profile-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-dark-elevated);
+  border: 1px solid var(--color-border-dark);
+}
+
+/* .kurir-avatar defined in style.css */
+
+/* [06] Beranda Tugas Kurir */
+.kurir-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.kurir-kpi {
+  border-radius: var(--radius-xl);
+  padding: 22px 24px;
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kurir-kpi--dark {
+  background: var(--color-bg-dark);
+  border-color: var(--color-border-dark);
+  color: var(--color-text-inverse);
+}
+
+.kurir-kpi__val {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.kurir-tasks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.task-card {
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-xl);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.task-card--priority {
+  border: 1.5px solid var(--color-accent-lime);
+}
+
+.route-inset {
+  background: var(--color-bg-surface);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.route-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.route-point__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.route-point__dot--pickup { background: var(--color-bg-dark); }
+.route-point__dot--drop { background: var(--color-accent-lime); }
+
+/* [07] Detail Pengantaran & Peta Rute (Split 40/60 Desktop, 45/55 Mobile) */
+.rute-split {
+  display: grid;
+  grid-template-columns: minmax(380px, 40%) minmax(0, 60%);
+  min-height: calc(100vh - 68px);
+}
+
+.rute-panel {
+  background: var(--color-bg-canvas);
+  border-right: 1px solid var(--color-border-default);
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.rute-map-area {
+  position: relative;
+  min-height: 520px;
+  background: #ECF2E8;
+}
+
+.rute-map-canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 520px;
+  z-index: 1;
+}
+
+.rute-eta-overlay {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 400;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--color-bg-dark);
+  color: var(--color-accent-lime-bright);
+  padding: 10px 18px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: var(--shadow-float);
+}
+
+/* [08] Unggah Foto Bukti Terima (PHOTO ONLY — NO SIGNATURE) */
+.pod-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.upload-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 20px;
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-canvas);
+  border: 2px dashed var(--color-border-strong);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.upload-dropzone:hover {
+  border-color: var(--color-bg-dark);
+  background: var(--color-accent-lime-soft);
+}
+
+.upload-dropzone__icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--color-bg-dark);
+  color: var(--color-accent-lime-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pod-captured-card {
+  background: var(--color-bg-canvas);
+  border: 1.5px solid var(--color-accent-lime);
+  border-radius: var(--radius-xl);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pod-captured-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: #DCE2E9;
+}
+
+.pod-captured-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pod-watermark {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: rgba(15, 17, 21, 0.85);
+  color: var(--color-accent-lime-bright);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.note-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.note-chip {
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.note-chip.is-active {
+  background: var(--color-accent-lime-soft);
+  border-color: var(--color-accent-lime);
+  color: var(--color-text-accent-on-white);
+}
+
+.disabled-annotation {
+  background: var(--color-bg-canvas);
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 960px) {
+  .kurir-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kurir-kpi--fleet { grid-column: 1 / -1; }
+  .kurir-tasks-grid,
+  .pod-layout { grid-template-columns: 1fr; }
+
+  .rute-split {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .rute-map-area, .rute-map-canvas {
+    min-height: 360px;
+    height: 45vh;
+  }
+  .rute-panel {
+    border-right: none;
+    border-top: 1px solid var(--color-border-default);
+    border-radius: 24px 24px 0 0;
+    margin-top: -18px;
+    position: relative;
+    z-index: 410;
+    padding: 20px 16px 28px;
+  }
+}
+
+@media (max-width: 680px) {
+  .kurir-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding-block: 14px;
+  }
+  .kurir-nav__links { display: none; }
+  .kurir-nav__right {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .kurir-profile-pill { display: none; }
+  .online-toggle { width: 100%; border-radius: var(--radius-md); padding: 12px 14px; }
+  .kurir-kpi { padding: 14px 16px; }
+  .kurir-kpi__val { font-size: 24px; }
+  .kurir-kpi--fleet { display: none; }
+  .task-card { padding: 16px; }
+}
