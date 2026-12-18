@@ -8,7 +8,7 @@ $includeLeaflet = $includeLeaflet ?? false;
     <div class="footer-grid">
       <div style="display:flex;flex-direction:column;gap:12px;">
         <a href="/index.php" aria-label="SendIn">
-          <?= sendin_render_logo('dark', '34px') ?>
+          <?= sendin_render_logo('dark', '38px') ?>
         </a>
         <p style="font-size:13px;color:var(--color-text-muted);max-width:260px;">
           Platform Storefront UMKM &amp; Last-Mile Delivery real-time untuk wilayah Yogyakarta &amp; sekitarnya.

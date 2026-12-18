@@ -126,9 +126,9 @@ img {
 
 .brand-logo__img {
   display: block;
-  height: 34px;
+  height: 36px;
   width: auto;
-  max-width: 170px;
+  max-width: 220px;
   object-fit: contain;
 }
 
@@ -1729,7 +1729,10 @@ dialog.sendin-modal::backdrop {
   .mobile-search-bar { display: block; }
   .mobile-bottom-nav { display: flex; }
 
-  .brand-logo__img { height: 28px !important; }
+  .site-header .brand-logo__img { height: 30px !important; }
+  .kurir-header .brand-logo__img { height: 30px !important; }
+  .admin-mobile-topbar .brand-logo__img { height: 28px !important; }
+  .auth-brand__logo .brand-logo__img { height: 36px !important; }
 
   .h1 { font-size: 24px; }
   .h2 { font-size: 20px; }

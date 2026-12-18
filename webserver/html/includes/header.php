@@ -37,7 +37,7 @@ $user = sendin_current_user();
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <a href="/index.php" aria-label="Beranda SendIn">
-          <?= sendin_render_logo('light', '34px') ?>
+          <?= sendin_render_logo('light', '36px') ?>
         </a>
         <div class="navbar__links">
           <a href="/index.php#kategori" class="navbar__link <?= $activeNav === 'kategori' ? 'is-active' : '' ?>">Kategori</a>
@@ -81,7 +81,7 @@ $user = sendin_current_user();
 <dialog id="mobile-nav-dialog" class="sendin-modal" aria-label="Menu Navigasi">
   <div class="sendin-modal__inner">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <?= sendin_render_logo('light', '28px') ?>
+      <?= sendin_render_logo('light', '30px') ?>
       <button type="button" data-close-dialog aria-label="Tutup menu" style="font-size:20px;padding:4px 8px;">✕</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:8px;">

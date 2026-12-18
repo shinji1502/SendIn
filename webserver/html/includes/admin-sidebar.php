@@ -43,7 +43,7 @@ $includeLeaflet = $includeLeaflet ?? false;
   <aside class="admin-sidebar" aria-label="Menu Portal Admin">
     <div>
       <div class="admin-sidebar__brand">
-        <a href="/admin/index.php"><?= sendin_render_logo('dark', '34px') ?></a>
+        <a href="/admin/index.php"><?= sendin_render_logo('dark', '36px') ?></a>
         <span class="overline overline--lime">PORTAL ADMIN UMKM</span>
       </div>
 

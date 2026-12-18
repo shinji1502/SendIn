@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
   <!-- Left Jet Black Full-Bleed Branding Panel -->
   <section class="auth-brand">
     <a href="/index.php" aria-label="Beranda SendIn" class="auth-brand__logo">
-      <?= sendin_render_logo('dark', '34px') ?>
+      <?= sendin_render_logo('dark', '44px') ?>
     </a>
 
     <div class="auth-brand__body">
