@@ -539,13 +539,18 @@ img {
    ========================================================================== */
 .hero-banner {
   position: relative;
-  min-height: 500px;
+  min-height: 540px;
+  height: clamp(500px, 42vw, 620px);
   display: flex;
   align-items: center;
-  background: #0F1115 url('../images/hero-umkm.jpeg') right center / cover no-repeat;
+  background-color: #0F1115;
+  background-image: url('../images/hero-umkm.jpeg');
+  background-position: right center;
+  background-size: auto 100%;
+  background-repeat: no-repeat;
   color: var(--color-text-inverse);
   overflow: hidden;
-  padding-block: 76px 84px;
+  padding-block: 56px;
 }
 
 .hero-banner::before {
@@ -553,11 +558,11 @@ img {
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    90deg,
-    rgba(15, 17, 21, 0.94) 0%,
-    rgba(15, 17, 21, 0.82) 38%,
-    rgba(15, 17, 21, 0.28) 62%,
-    rgba(15, 17, 21, 0.04) 100%
+    to right,
+    #0F1115 0%,
+    #0F1115 40%,
+    rgba(15, 17, 21, 0.75) 50%,
+    rgba(15, 17, 21, 0) 64%
   );
   pointer-events: none;
   z-index: 1;
@@ -1715,6 +1720,27 @@ dialog.sendin-modal::backdrop {
   .auth-card { padding: 24px 20px; }
 }
 
+@media (max-width: 768px) {
+  .hero-banner {
+    height: auto;
+    min-height: 0;
+    align-items: flex-start;
+    padding-block: 36px 250px;
+    background-position: center bottom;
+    background-size: 100% auto;
+  }
+  .hero-banner::before {
+    background: linear-gradient(
+      to bottom,
+      #0F1115 0%,
+      #0F1115 50%,
+      rgba(15, 17, 21, 0.65) 64%,
+      rgba(15, 17, 21, 0.08) 82%,
+      rgba(15, 17, 21, 0) 100%
+    );
+  }
+}
+
 @media (max-width: 680px) {
   body.has-bottom-nav { padding-bottom: 84px; }
   body.has-sticky-cta { padding-bottom: 128px; }
@@ -1737,14 +1763,6 @@ dialog.sendin-modal::backdrop {
   .h1 { font-size: 24px; }
   .h2 { font-size: 20px; }
 
-  .hero-banner {
-    min-height: 360px;
-    padding-block: 36px 40px;
-    background-position: 78% center;
-  }
-  .hero-banner::before {
-    background: linear-gradient(180deg, rgba(15, 17, 21, 0.86) 0%, rgba(15, 17, 21, 0.78) 65%, rgba(15, 17, 21, 0.68) 100%);
-  }
   .hero__desc { font-size: 14px; margin-bottom: 20px; }
 
   .promo-banner {
