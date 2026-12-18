@@ -227,7 +227,7 @@
       }
     });
 
-    function submitOrder(e) {
+    async function submitOrder(e) {
       if (e) e.preventDefault();
       const buyerName = document.getElementById('buyer-name')?.value.trim() || 'Rina Wijaya';
       const buyerPhone = document.getElementById('buyer-phone')?.value.trim() || '0812-3456-7890';
@@ -237,20 +237,30 @@
         showToast('Mohon isi alamat tujuan pengantaran.');
         return;
       }
-      const ord = Store.createAutoOrder({
-        productId: product.id,
-        qty,
-        buyerName,
-        buyerPhone,
-        address,
-        note,
-        distanceKm,
-        destCoords
-      });
-      showToast(`Kurir ${ord.courierName} ditugaskan otomatis! Mengalihkan ke Pelacakan...`);
-      setTimeout(() => {
-        global.location.href = `/lacak.php?resi=${encodeURIComponent(ord.resi)}`;
-      }, 450);
+      const desktopBtn = form.querySelector('button[type="submit"]');
+      const mobileBtn = document.getElementById('mobile-checkout-btn');
+      if (desktopBtn) desktopBtn.disabled = true;
+      if (mobileBtn) mobileBtn.disabled = true;
+      try {
+        const ord = await Store.createAutoOrder({
+          productId: product.id,
+          qty,
+          buyerName,
+          buyerPhone,
+          address,
+          note,
+          distanceKm,
+          destCoords
+        });
+        showToast(`Kurir ${ord.courierName} ditugaskan otomatis! Mengalihkan ke Pelacakan...`);
+        setTimeout(() => {
+          global.location.href = `/lacak.php?resi=${encodeURIComponent(ord.resi)}`;
+        }, 400);
+      } catch (err) {
+        showToast(err.message || 'Gagal membuat pesanan.');
+        if (desktopBtn) desktopBtn.disabled = false;
+        if (mobileBtn) mobileBtn.disabled = false;
+      }
     }
 
     form.addEventListener('submit', submitOrder);
@@ -363,13 +373,17 @@
       });
 
       listEl.querySelectorAll('[data-cancel-ord]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          if (confirm(`Batalkan pesanan ${btn.dataset.cancelOrd}?`)) {
-            if (Store.cancelOrder(btn.dataset.cancelOrd)) {
-              showToast('Pesanan berhasil dibatalkan.');
-              render();
-              syncOrderCounts();
-            }
+        btn.addEventListener('click', async () => {
+          if (!confirm(`Batalkan pesanan ${btn.dataset.cancelOrd}?`)) return;
+          btn.disabled = true;
+          try {
+            await Store.cancelOrder(btn.dataset.cancelOrd);
+            showToast('Pesanan berhasil dibatalkan di database.');
+            render();
+            syncOrderCounts();
+          } catch (err) {
+            showToast(err.message || 'Gagal membatalkan pesanan.');
+            btn.disabled = false;
           }
         });
       });
@@ -383,21 +397,25 @@
     });
 
     if (editForm) {
-      editForm.addEventListener('submit', e => {
+      editForm.addEventListener('submit', async e => {
         e.preventDefault();
         const resi = document.getElementById('edit-addr-resi').value;
         const addr = document.getElementById('edit-addr-input').value;
         const note = document.getElementById('edit-note-input').value;
-        if (Store.updateOrderAddress(resi, addr, note)) {
+        try {
+          await Store.updateOrderAddress(resi, addr, note);
           showToast('Alamat tujuan berhasil diperbarui.');
           editDlg.close();
           render();
+        } catch (err) {
+          showToast(err.message || 'Gagal memperbarui alamat.');
         }
       });
     }
 
     render();
-    global.addEventListener('storage', render);
+    global.addEventListener('sendin:state-change', render);
+    global.addEventListener('focus', () => Store.refresh());
   }
 
   // =========================================================================
@@ -490,7 +508,8 @@
     });
 
     render();
-    global.addEventListener('storage', render);
+    global.addEventListener('sendin:state-change', render);
+    global.addEventListener('focus', () => Store.refresh());
   }
 
   // =========================================================================
@@ -513,8 +532,8 @@
       const state = Store.load();
       syncOnlineBtn();
 
-      const activeTasks = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan');
-      const doneToday = state.orders.filter(o => o.status === 'Pesanan Tiba').length + 5;
+      const activeTasks = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal');
+      const doneToday = state.orders.filter(o => o.status === 'Pesanan Tiba').length;
 
       document.querySelectorAll('[data-kpi-active]').forEach(el => el.textContent = `${activeTasks.length} Paket`);
       document.querySelectorAll('[data-kpi-done]').forEach(el => el.textContent = `${doneToday} Paket`);
@@ -577,32 +596,43 @@
       }).join('');
 
       grid.querySelectorAll('[data-kurir-step]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const resi = btn.dataset.resi;
           const next = btn.dataset.kurirStep;
-          Store.updateOrderStatus(resi, next);
-          showToast(`Status ${resi} diperbarui: ${next}`);
-          if (next === 'Sedang Menuju Alamat Anda') {
-            setTimeout(() => {
-              global.location.href = `/kurir/rute.php?resi=${encodeURIComponent(resi)}`;
-            }, 350);
-          } else {
-            render();
+          btn.disabled = true;
+          try {
+            await Store.updateOrderStatus(resi, next);
+            showToast(`Status ${resi} diperbarui: ${next}`);
+            if (next === 'Sedang Menuju Alamat Anda') {
+              setTimeout(() => {
+                global.location.href = `/kurir/rute.php?resi=${encodeURIComponent(resi)}`;
+              }, 350);
+            } else {
+              render();
+            }
+          } catch (err) {
+            showToast(err.message || 'Gagal memperbarui status.');
+            btn.disabled = false;
           }
         });
       });
     }
 
     document.querySelectorAll('[data-online-toggle]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const isOnline = Store.toggleCourierOnline();
-        syncOnlineBtn();
-        showToast(isOnline ? 'Mode Online aktif: Siap menerima tugas otomatis.' : 'Mode Offline: Penugasan dijeda sementara.');
+      btn.addEventListener('click', async () => {
+        try {
+          const isOnline = await Store.toggleCourierOnline();
+          syncOnlineBtn();
+          showToast(isOnline ? 'Mode Online aktif: Siap menerima tugas otomatis.' : 'Mode Offline: Penugasan dijeda sementara.');
+        } catch (err) {
+          showToast(err.message || 'Gagal mengubah status online.');
+        }
       });
     });
 
     render();
-    global.addEventListener('storage', render);
+    global.addEventListener('sendin:state-change', render);
+    global.addEventListener('focus', () => Store.refresh());
   }
 
   // =========================================================================
@@ -641,10 +671,17 @@
       statusBanner.textContent = `✓ Status aktif: ${fresh.status} (Sinkron Live)`;
       if (fresh.status === 'Menunggu' || fresh.status === 'Dijemput') {
         ctaBtn.textContent = 'Konfirmasi: Sedang Menuju Alamat Anda →';
-        ctaBtn.onclick = () => {
-          Store.updateOrderStatus(fresh.resi, 'Sedang Menuju Alamat Anda');
-          showToast('Status diperbarui: Sedang Menuju Alamat Anda');
-          syncAction();
+        ctaBtn.onclick = async () => {
+          ctaBtn.disabled = true;
+          try {
+            await Store.updateOrderStatus(fresh.resi, 'Sedang Menuju Alamat Anda');
+            showToast('Status diperbarui: Sedang Menuju Alamat Anda');
+            syncAction();
+          } catch (err) {
+            showToast(err.message || 'Gagal memperbarui status.');
+          } finally {
+            ctaBtn.disabled = false;
+          }
         };
       } else {
         ctaBtn.textContent = 'Tiba di Lokasi & Foto Bukti →';
@@ -696,12 +733,17 @@
     const watermark = document.getElementById('pod-watermark');
     const submitBtn = document.getElementById('pod-submit-btn');
     const noteInp = document.getElementById('pod-note-input');
-    let capturedDataUrl = null;
+    let selectedFileOrBlob = null;
+    let previewObjectUrl = null;
 
-    function setPhoto(dataUrl) {
-      capturedDataUrl = dataUrl;
-      if (dataUrl) {
-        previewImg.src = dataUrl;
+    function setPhoto(fileOrBlob, previewSrc) {
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
+      }
+      selectedFileOrBlob = fileOrBlob;
+      if (fileOrBlob && previewSrc) {
+        previewImg.src = previewSrc;
         watermark.textContent = `${Store.nowDateFull()} • ${ord.destAddress.split(',')[0]}`;
         previewWrap.style.display = 'flex';
         submitBtn.disabled = false;
@@ -712,25 +754,59 @@
     }
 
     // Start empty so disabled state works strictly until photo is selected/captured!
-    setPhoto(null);
+    setPhoto(null, null);
 
     fileInp.addEventListener('change', () => {
       const file = fileInp.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = ev => setPhoto(ev.target.result);
-      reader.readAsDataURL(file);
+      const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!validTypes.includes(file.type)) {
+        showToast('Format foto harus JPG, PNG, atau WEBP.');
+        fileInp.value = '';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Ukuran foto maksimal 5 MB.');
+        fileInp.value = '';
+        return;
+      }
+      previewObjectUrl = URL.createObjectURL(file);
+      setPhoto(file, previewObjectUrl);
     });
 
-    // Quick demo photo button so lecturers/evaluators can test 1-click even without webcam
+    // Generate a real PNG Blob for demo testing so real multipart upload to uploads/pod/ works even without a camera
     document.getElementById('pod-use-sample-btn')?.addEventListener('click', () => {
-      setPhoto(defaultPodSvgDataUrl());
-      showToast('Foto bukti contoh berhasil dimuat.');
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 400;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#DCE2E9';
+      ctx.fillRect(0, 0, 640, 400);
+      ctx.fillStyle = '#B5BFC9';
+      ctx.fillRect(0, 265, 640, 135);
+      ctx.fillStyle = '#C49A6C';
+      ctx.fillRect(210, 115, 220, 175);
+      ctx.fillStyle = '#B8E62E';
+      ctx.fillRect(298, 115, 44, 175);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(228, 178, 56, 36);
+      ctx.fillStyle = '#0F1115';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(`SendIn POD • ${ord.resi}`, 24, 38);
+      ctx.font = '14px sans-serif';
+      ctx.fillText(`${Store.nowDateFull()}`, 24, 60);
+      canvas.toBlob(blob => {
+        if (!blob) return;
+        const demoFile = new File([blob], `pod_${ord.resi}.png`, { type: 'image/png' });
+        previewObjectUrl = URL.createObjectURL(demoFile);
+        setPhoto(demoFile, previewObjectUrl);
+        showToast('Foto bukti contoh siap diunggah ke server.');
+      }, 'image/png');
     });
 
     document.getElementById('pod-retake-btn')?.addEventListener('click', () => {
       fileInp.value = '';
-      setPhoto(null);
+      setPhoto(null, null);
     });
 
     document.querySelectorAll('[data-note-chip]').forEach(chip => {
@@ -740,16 +816,25 @@
       });
     });
 
-    submitBtn.addEventListener('click', () => {
-      if (!capturedDataUrl) return;
-      Store.updateOrderStatus(ord.resi, 'Pesanan Tiba', {
-        podPhoto: capturedDataUrl,
-        podNote: noteInp.value.trim() || 'Diterima langsung oleh penerima'
-      });
-      showToast(`Pengiriman ${ord.resi} selesai! Foto bukti tersinkron ke Pembeli & Admin.`);
-      setTimeout(() => {
-        global.location.href = '/kurir/index.php';
-      }, 650);
+    submitBtn.addEventListener('click', async () => {
+      if (!selectedFileOrBlob) return;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Mengunggah Foto Bukti...';
+      try {
+        await Store.uploadPodPhoto(
+          ord.resi,
+          selectedFileOrBlob,
+          noteInp.value.trim() || 'Diterima langsung oleh penerima'
+        );
+        showToast(`Pengiriman ${ord.resi} selesai! Foto disimpan di uploads/pod/ & MariaDB.`);
+        setTimeout(() => {
+          global.location.href = '/kurir/index.php';
+        }, 650);
+      } catch (err) {
+        showToast(err.message || 'Gagal mengunggah foto bukti.');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Selesaikan Pengiriman ✓';
+      }
     });
   }
 
@@ -762,18 +847,28 @@
 
     function render() {
       const state = Store.load();
-      const activeOrders = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan');
+      const kpis = state.kpis || {};
+      const activeOrders = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal');
       const onlineCouriers = state.couriers.filter(c => c.status !== 'Nonaktif');
-      const avgFee = state.orders.length
+      const avgFee = kpis.avgFee || (state.orders.length
         ? Math.round(state.orders.reduce((s, o) => s + Number(o.shippingFee), 0) / state.orders.length)
-        : 9850;
+        : 9500);
 
+      const kpiOnTime = document.getElementById('kpi-ontime-pct');
+      if (kpiOnTime && kpis.onTimePct) kpiOnTime.textContent = `${Number(kpis.onTimePct).toFixed(1).replace('.', ',')}%`;
+      const kpiTotal = document.getElementById('kpi-total-orders');
+      if (kpiTotal) kpiTotal.textContent = `${state.orders.length} total pesanan tercatat`;
       const kpiFee = document.getElementById('kpi-avg-fee');
       if (kpiFee) kpiFee.textContent = Store.formatRp(avgFee);
       const kpiActive = document.getElementById('kpi-active-count');
-      if (kpiActive) kpiActive.textContent = `${activeOrders.length + 25} Paket`;
+      if (kpiActive) kpiActive.textContent = `${activeOrders.length} Paket`;
       const kpiOnline = document.getElementById('kpi-online-couriers');
       if (kpiOnline) kpiOnline.textContent = `${onlineCouriers.length} Kurir Online`;
+      const kpiDispute = document.getElementById('kpi-dispute-count');
+      if (kpiDispute) kpiDispute.textContent = `${Number(kpis.disputeOrders || 0)} Kasus`;
+      document.querySelectorAll('[data-online-couriers-short]').forEach(el => {
+        el.textContent = `${onlineCouriers.length} Online`;
+      });
 
       // Active Couriers list
       const cList = document.getElementById('admin-active-couriers');
@@ -813,7 +908,8 @@
     }
 
     render();
-    global.addEventListener('storage', render);
+    global.addEventListener('sendin:state-change', render);
+    global.addEventListener('focus', () => Store.refresh());
   }
 
   // =========================================================================
@@ -923,7 +1019,8 @@
     });
 
     render();
-    global.addEventListener('storage', render);
+    global.addEventListener('sendin:state-change', render);
+    global.addEventListener('focus', () => Store.refresh());
   }
 
   // =========================================================================
@@ -969,10 +1066,16 @@
       }).join('');
 
       tbody.querySelectorAll('[data-cycle-courier]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const updated = Store.cycleCourierStatus(btn.dataset.cycleCourier);
-          showToast(`Status ${updated.name} diubah menjadi ${updated.status}.`);
-          renderCouriers();
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            const updated = await Store.cycleCourierStatus(btn.dataset.cycleCourier);
+            showToast(`Status ${updated.name} diubah menjadi ${updated.status}.`);
+            renderCouriers();
+          } catch (err) {
+            showToast(err.message || 'Gagal mengubah status kurir.');
+            btn.disabled = false;
+          }
         });
       });
 
@@ -999,19 +1102,23 @@
       courierDlg.showModal();
     });
 
-    courierForm?.addEventListener('submit', e => {
+    courierForm?.addEventListener('submit', async e => {
       e.preventDefault();
-      Store.saveCourier({
-        id: document.getElementById('c-id').value ? Number(document.getElementById('c-id').value) : null,
-        name: document.getElementById('c-name').value.trim(),
-        vehicle: document.getElementById('c-vehicle').value.trim(),
-        capacity: document.getElementById('c-capacity').value.trim(),
-        area: document.getElementById('c-area').value.trim(),
-        status: document.getElementById('c-status').value
-      });
-      courierDlg.close();
-      showToast('Data kurir mitra berhasil disimpan.');
-      renderCouriers();
+      try {
+        await Store.saveCourier({
+          id: document.getElementById('c-id').value ? Number(document.getElementById('c-id').value) : null,
+          name: document.getElementById('c-name').value.trim(),
+          vehicle: document.getElementById('c-vehicle').value.trim(),
+          capacity: document.getElementById('c-capacity').value.trim(),
+          area: document.getElementById('c-area').value.trim(),
+          status: document.getElementById('c-status').value
+        });
+        courierDlg.close();
+        showToast('Data kurir mitra berhasil disimpan ke MariaDB.');
+        renderCouriers();
+      } catch (err) {
+        showToast(err.message || 'Gagal menyimpan data kurir.');
+      }
     });
 
     // Tab 2: Live Tariff Simulator
@@ -1049,11 +1156,15 @@
 
     [baseInp, kmInp, kgInp, simKmInp, simKgInp].forEach(inp => inp?.addEventListener('input', updateSim));
 
-    document.getElementById('tariff-form')?.addEventListener('submit', e => {
+    document.getElementById('tariff-form')?.addEventListener('submit', async e => {
       e.preventDefault();
-      Store.saveTariff(baseInp.value, kmInp.value, kgInp.value);
-      showToast('Pengaturan tarif otomatis disimpan dan langsung berlaku di Checkout!');
-      updateSim();
+      try {
+        await Store.saveTariff(baseInp.value, kmInp.value, kgInp.value);
+        showToast('Pengaturan tarif otomatis disimpan di MariaDB & langsung berlaku di Checkout!');
+        updateSim();
+      } catch (err) {
+        showToast(err.message || 'Gagal menyimpan pengaturan tarif.');
+      }
     });
 
     renderCouriers();
@@ -1113,10 +1224,16 @@
       `).join('');
 
       tbody.querySelectorAll('[data-toggle-prod]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const updated = Store.toggleProductActive(btn.dataset.toggleProd);
-          showToast(`${updated.name}: ${updated.active ? 'Aktif di katalog' : 'Disimpan sebagai Draft'}.`);
-          render();
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            const updated = await Store.toggleProductActive(btn.dataset.toggleProd);
+            showToast(`${updated.name}: ${updated.active ? 'Aktif di katalog' : 'Disimpan sebagai Draft'}.`);
+            render();
+          } catch (err) {
+            showToast(err.message || 'Gagal mengubah status produk.');
+            btn.disabled = false;
+          }
         });
       });
 
@@ -1138,11 +1255,16 @@
       });
 
       tbody.querySelectorAll('[data-del-prod]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          if (confirm('Hapus produk ini dari katalog UMKM?')) {
-            Store.deleteProduct(btn.dataset.delProd);
-            showToast('Produk dihapus dari katalog.');
+        btn.addEventListener('click', async () => {
+          if (!confirm('Hapus produk ini dari katalog UMKM?')) return;
+          btn.disabled = true;
+          try {
+            const res = await Store.deleteProduct(btn.dataset.delProd);
+            showToast(res?.message || 'Produk dihapus dari katalog.');
             render();
+          } catch (err) {
+            showToast(err.message || 'Gagal menghapus produk.');
+            btn.disabled = false;
           }
         });
       });
@@ -1156,21 +1278,25 @@
       dlg.showModal();
     });
 
-    form?.addEventListener('submit', e => {
+    form?.addEventListener('submit', async e => {
       e.preventDefault();
-      Store.saveProduct({
-        id: document.getElementById('p-id').value ? Number(document.getElementById('p-id').value) : null,
-        name: document.getElementById('p-name').value.trim(),
-        category: document.getElementById('p-cat').value,
-        price: Number(document.getElementById('p-price').value) || 0,
-        weight_gram: Number(document.getElementById('p-weight').value) || 250,
-        stock: Number(document.getElementById('p-stock').value) || 10,
-        image: document.getElementById('p-image').value.trim() || 'kopi-robusta.jpeg',
-        description: document.getElementById('p-desc').value.trim()
-      });
-      dlg.close();
-      showToast('Produk UMKM berhasil disimpan & langsung tampil di katalog!');
-      render();
+      try {
+        await Store.saveProduct({
+          id: document.getElementById('p-id').value ? Number(document.getElementById('p-id').value) : null,
+          name: document.getElementById('p-name').value.trim(),
+          category: document.getElementById('p-cat').value,
+          price: Number(document.getElementById('p-price').value) || 0,
+          weight_gram: Number(document.getElementById('p-weight').value) || 250,
+          stock: Number(document.getElementById('p-stock').value) || 10,
+          image: document.getElementById('p-image').value.trim() || 'kopi-robusta.jpeg',
+          description: document.getElementById('p-desc').value.trim()
+        });
+        dlg.close();
+        showToast('Produk UMKM berhasil disimpan ke MariaDB!');
+        render();
+      } catch (err) {
+        showToast(err.message || 'Gagal menyimpan produk.');
+      }
     });
 
     document.querySelectorAll('[data-prod-cat]').forEach(btn => {
@@ -1193,6 +1319,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     initMobileMenu();
     syncOrderCounts();
+    global.addEventListener('sendin:state-change', syncOrderCounts);
     initStorefront();
     initCheckout();
     initOrdersPage();

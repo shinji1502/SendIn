@@ -1,37 +1,120 @@
 <?php
 require_once __DIR__ . '/includes/mock-data.php';
 
-$demoAccounts = [
-    'pembeli' => ['name' => 'Rina Wijaya', 'email' => 'rina.wijaya@email.com', 'role' => 'pembeli', 'redirect' => '/index.php'],
-    'kurir'   => ['name' => 'Budi Santoso', 'email' => 'budi@kurir.id', 'role' => 'kurir', 'redirect' => '/kurir/index.php'],
-    'admin'   => ['name' => 'Admin SendIn', 'email' => 'admin@sendin.id', 'role' => 'admin', 'redirect' => '/admin/index.php'],
-];
+function sendin_role_redirect(string $role): string {
+    return match ($role) {
+        'kurir' => '/kurir/index.php',
+        'admin' => '/admin/index.php',
+        default => '/index.php',
+    };
+}
 
-// Handle quick Demo Login via GET or POST
-$demoRole = $_GET['demo'] ?? ($_POST['demo'] ?? null);
-if ($demoRole && isset($demoAccounts[$demoRole])) {
-    $_SESSION['sendin_user'] = $demoAccounts[$demoRole];
-    header('Location: ' . $demoAccounts[$demoRole]['redirect']);
+function sendin_login_user_row(PDO $pdo, array $userRow): never {
+    $courierId = null;
+    if ($userRow['role'] === 'kurir') {
+        $cStmt = $pdo->prepare('SELECT id FROM couriers WHERE user_id = ? LIMIT 1');
+        $cStmt->execute([(int)$userRow['id']]);
+        $cRow = $cStmt->fetch();
+        $courierId = $cRow ? (int)$cRow['id'] : 1;
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
+
+    $_SESSION['sendin_user'] = [
+        'id'         => (int)$userRow['id'],
+        'name'       => $userRow['name'],
+        'email'      => $userRow['email'],
+        'phone'      => $userRow['phone'] ?? '',
+        'role'       => $userRow['role'],
+        'courier_id' => $courierId,
+    ];
+
+    header('Location: ' . sendin_role_redirect($userRow['role']));
     exit;
 }
 
-// Handle standard Masuk / Daftar form submit (demo session)
-$authMessage = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
-    $email = trim((string)$_POST['email']);
-    $name = trim((string)($_POST['nama'] ?? '')) ?: 'Rina Wijaya';
-    if (str_contains($email, 'kurir')) {
-        $_SESSION['sendin_user'] = $demoAccounts['kurir'];
-        header('Location: /kurir/index.php');
-        exit;
-    } elseif (str_contains($email, 'admin')) {
-        $_SESSION['sendin_user'] = $demoAccounts['admin'];
-        header('Location: /admin/index.php');
-        exit;
+$authError = '';
+$activeTab = 'masuk';
+
+// 1. Handle Demo Quick-Login via MariaDB seeded demo users
+$demoRole = $_GET['demo'] ?? null;
+$demoEmailMap = [
+    'pembeli' => 'rina.wijaya@email.com',
+    'kurir'   => 'budi.kurir@sendin.id',
+    'admin'   => 'admin@sendin.id',
+];
+
+if ($demoRole && isset($demoEmailMap[$demoRole])) {
+    try {
+        $pdo = getDB();
+        $stmt = $pdo->prepare('SELECT id, name, email, phone, role FROM users WHERE email = ? LIMIT 1');
+        $stmt->execute([$demoEmailMap[$demoRole]]);
+        $demoUser = $stmt->fetch();
+        if ($demoUser) {
+            sendin_login_user_row($pdo, $demoUser);
+        }
+        $authError = 'Akun demo belum tersedia di database. Pastikan sendin_web.sql sudah di-import.';
+    } catch (Throwable $e) {
+        $authError = 'Gagal terhubung ke MariaDB: ' . $e->getMessage();
+    }
+}
+
+// 2. Handle standard Masuk / Daftar form submit against MariaDB
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $mode = (string)($_POST['auth_mode'] ?? 'masuk');
+    $email = strtolower(trim((string)($_POST['email'] ?? '')));
+    $password = (string)($_POST['password'] ?? '');
+    $nama = trim((string)($_POST['nama'] ?? ''));
+    $phone = trim((string)($_POST['phone'] ?? '0812-0000-0000'));
+
+    if ($mode === 'daftar') {
+        $activeTab = 'daftar';
+    }
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $authError = 'Format alamat email tidak valid.';
+    } elseif (strlen($password) < 4) {
+        $authError = 'Kata sandi minimal 4 karakter.';
     } else {
-        $_SESSION['sendin_user'] = ['name' => $name, 'email' => $email ?: 'rina.wijaya@email.com', 'role' => 'pembeli'];
-        header('Location: /index.php');
-        exit;
+        try {
+            $pdo = getDB();
+            if ($mode === 'daftar') {
+                if ($nama === '') {
+                    $authError = 'Nama lengkap wajib diisi untuk mendaftar.';
+                } else {
+                    $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
+                    $chk->execute([$email]);
+                    if ($chk->fetch()) {
+                        $authError = 'Email sudah terdaftar. Silakan masuk menggunakan akun Anda.';
+                    } else {
+                        $hash = password_hash($password, PASSWORD_BCRYPT);
+                        $ins = $pdo->prepare("INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, 'pembeli')");
+                        $ins->execute([$nama, $email, $hash, $phone ?: '0812-0000-0000']);
+                        $newId = (int)$pdo->lastInsertId();
+                        sendin_login_user_row($pdo, [
+                            'id'    => $newId,
+                            'name'  => $nama,
+                            'email' => $email,
+                            'phone' => $phone,
+                            'role'  => 'pembeli',
+                        ]);
+                    }
+                }
+            } else {
+                $stmt = $pdo->prepare('SELECT id, name, email, phone, role, password_hash FROM users WHERE email = ? LIMIT 1');
+                $stmt->execute([$email]);
+                $userRow = $stmt->fetch();
+                if ($userRow && password_verify($password, (string)$userRow['password_hash'])) {
+                    sendin_login_user_row($pdo, $userRow);
+                } else {
+                    $authError = 'Email atau kata sandi tidak cocok. Untuk akun demo, gunakan kata sandi: demo123';
+                }
+            }
+        } catch (Throwable $e) {
+            $authError = 'Koneksi database bermasalah: ' . $e->getMessage();
+        }
     }
 }
 ?>
@@ -80,34 +163,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
         <p class="text-secondary" style="margin-top:4px;">Masuk ke akun Anda untuk berbelanja atau memantau kiriman.</p>
       </div>
 
+      <?php if ($authError !== ''): ?>
+      <div role="alert" style="padding:12px 14px;border-radius:12px;background:#FEE2E2;color:#991B1B;font-size:13px;font-weight:500;">
+        <?= sendin_h($authError) ?>
+      </div>
+      <?php endif; ?>
+
       <div class="segmented-tabs" role="tablist">
-        <button type="button" class="segmented-tabs__btn is-active" id="tab-masuk" role="tab" aria-selected="true">Masuk</button>
-        <button type="button" class="segmented-tabs__btn" id="tab-daftar" role="tab" aria-selected="false">Daftar</button>
+        <button type="button" class="segmented-tabs__btn <?= $activeTab === 'masuk' ? 'is-active' : '' ?>" id="tab-masuk" role="tab" aria-selected="<?= $activeTab === 'masuk' ? 'true' : 'false' ?>">Masuk</button>
+        <button type="button" class="segmented-tabs__btn <?= $activeTab === 'daftar' ? 'is-active' : '' ?>" id="tab-daftar" role="tab" aria-selected="<?= $activeTab === 'daftar' ? 'true' : 'false' ?>">Daftar</button>
       </div>
 
       <form method="post" action="/login.php" style="display:flex;flex-direction:column;gap:16px;">
-        <div class="form-group" id="register-name-group" style="display:none;">
+        <input type="hidden" name="auth_mode" id="auth-mode" value="<?= sendin_h($activeTab) ?>">
+
+        <div class="form-group" id="register-name-group" style="display:<?= $activeTab === 'daftar' ? 'flex' : 'none' ?>;">
           <label class="form-label" for="auth-nama">Nama Lengkap</label>
-          <input class="form-input" id="auth-nama" name="nama" type="text" placeholder="Rina Wijaya">
+          <input class="form-input" id="auth-nama" name="nama" type="text" placeholder="Rina Wijaya" value="<?= sendin_h((string)($_POST['nama'] ?? '')) ?>">
+        </div>
+
+        <div class="form-group" id="register-phone-group" style="display:<?= $activeTab === 'daftar' ? 'flex' : 'none' ?>;">
+          <label class="form-label" for="auth-phone">No. Telepon</label>
+          <input class="form-input" id="auth-phone" name="phone" type="tel" placeholder="0812-3456-7890" value="<?= sendin_h((string)($_POST['phone'] ?? '')) ?>">
         </div>
 
         <div class="form-group">
           <label class="form-label" for="auth-email">Email</label>
-          <input class="form-input" id="auth-email" name="email" type="email" value="rina.wijaya@email.com" required>
+          <input class="form-input" id="auth-email" name="email" type="email" value="<?= sendin_h((string)($_POST['email'] ?? 'rina.wijaya@email.com')) ?>" required>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="auth-pass">Kata Sandi</label>
-          <input class="form-input" id="auth-pass" name="password" type="password" value="••••••••••••" required>
+          <input class="form-input" id="auth-pass" name="password" type="password" value="demo123" required>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-full btn-lg" id="auth-submit-btn">Masuk →</button>
+        <button type="submit" class="btn btn-primary btn-full btn-lg" id="auth-submit-btn">
+          <?= $activeTab === 'daftar' ? 'Daftar & Mulai Belanja →' : 'Masuk →' ?>
+        </button>
       </form>
 
       <div class="demo-box">
         <div>
           <strong style="font-size:13px;">Masuk Cepat dengan Akun Demo</strong>
-          <p class="text-secondary" style="font-size:12px;margin-top:2px;">Pilih peran untuk langsung mencoba alur SendIn tanpa registrasi.</p>
+          <p class="text-secondary" style="font-size:12px;margin-top:2px;">Terhubung langsung ke tabel <code>users</code> MariaDB (sandi demo: <code>demo123</code>).</p>
         </div>
         <div class="demo-pills">
           <a href="/login.php?demo=pembeli" class="demo-pill">👤 Demo Pembeli</a>
@@ -126,20 +224,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
 <script>
   const tabMasuk = document.getElementById('tab-masuk');
   const tabDaftar = document.getElementById('tab-daftar');
+  const modeInput = document.getElementById('auth-mode');
   const nameGroup = document.getElementById('register-name-group');
+  const phoneGroup = document.getElementById('register-phone-group');
   const submitBtn = document.getElementById('auth-submit-btn');
 
   tabMasuk.addEventListener('click', () => {
     tabMasuk.classList.add('is-active');
     tabDaftar.classList.remove('is-active');
+    modeInput.value = 'masuk';
     nameGroup.style.display = 'none';
+    phoneGroup.style.display = 'none';
     submitBtn.textContent = 'Masuk →';
   });
 
   tabDaftar.addEventListener('click', () => {
     tabDaftar.classList.add('is-active');
     tabMasuk.classList.remove('is-active');
+    modeInput.value = 'daftar';
     nameGroup.style.display = 'flex';
+    phoneGroup.style.display = 'flex';
     submitBtn.textContent = 'Daftar & Mulai Belanja →';
   });
 </script>

@@ -12,32 +12,32 @@ require_once __DIR__ . '/../includes/admin-sidebar.php';
   <a href="/admin/produk.php" class="btn btn-primary">+ Tambah Produk UMKM</a>
 </div>
 
-<!-- 4 Bento KPI Cards -->
+<!-- 4 Bento KPI Cards (Live MariaDB Aggregates) -->
 <section class="bento-kpi-grid" aria-label="Ringkasan KPI SLA">
   <article class="kpi-card">
     <span class="text-secondary" style="font-size:13px;">Ketepatan Waktu (On-Time)</span>
-    <div class="kpi-card__val">96,4%</div>
+    <div class="kpi-card__val" id="kpi-ontime-pct"><?= number_format((float)($SENDIN_LIVE_KPIS['onTimePct'] ?? 96.4), 1, ',', '.') ?>%</div>
     <span class="kpi-pill kpi-pill--lime">Target ≥95% ✓</span>
-    <span class="text-secondary" style="font-size:12px;">312 kiriman minggu ini</span>
+    <span class="text-secondary" style="font-size:12px;" id="kpi-total-orders"><?= (int)($SENDIN_LIVE_KPIS['totalOrders'] ?? 0) ?> total pesanan tercatat</span>
   </article>
 
   <article class="kpi-card">
     <span class="text-secondary" style="font-size:13px;">Rata-rata Ongkir</span>
-    <div class="kpi-card__val" id="kpi-avg-fee">Rp9.850</div>
+    <div class="kpi-card__val" id="kpi-avg-fee"><?= sendin_format_rp((int)($SENDIN_LIVE_KPIS['avgFee'] ?? 9500)) ?></div>
     <span class="kpi-pill kpi-pill--soft">Target ≤Rp10.200 ✓</span>
-    <span class="text-secondary" style="font-size:12px;">Hemat dari batas SLA</span>
+    <span class="text-secondary" style="font-size:12px;">Dihitung langsung dari MariaDB</span>
   </article>
 
   <article class="kpi-card kpi-card--dark">
     <span style="font-size:13px;color:var(--color-text-muted);">Kiriman Aktif</span>
-    <div class="kpi-card__val text-lime" id="kpi-active-count">28 Paket</div>
-    <span class="kpi-pill kpi-pill--dark" id="kpi-online-couriers">6 Kurir Online</span>
+    <div class="kpi-card__val text-lime" id="kpi-active-count"><?= (int)($SENDIN_LIVE_KPIS['activeOrders'] ?? 0) ?> Paket</div>
+    <span class="kpi-pill kpi-pill--dark" id="kpi-online-couriers"><?= (int)($SENDIN_LIVE_KPIS['onlineCouriers'] ?? 0) ?> Kurir Online</span>
     <span style="font-size:12px;color:var(--color-text-muted);">Auto-assign kurir aktif</span>
   </article>
 
   <article class="kpi-card">
-    <span class="text-secondary" style="font-size:13px;">Sengketa Aktif</span>
-    <div class="kpi-card__val">0 Kasus</div>
+    <span class="text-secondary" style="font-size:13px;">Sengketa / Gagal</span>
+    <div class="kpi-card__val" id="kpi-dispute-count"><?= (int)($SENDIN_LIVE_KPIS['disputeOrders'] ?? 0) ?> Kasus</div>
     <span class="kpi-pill kpi-pill--emerald">Selesai &lt;1 hari</span>
     <span class="text-secondary" style="font-size:12px;">Audit bukti foto 100%</span>
   </article>

@@ -2,13 +2,34 @@
 require_once __DIR__ . '/includes/mock-data.php';
 
 $reqId = isset($_GET['id']) ? (int)$_GET['id'] : 2;
-$product = $SENDIN_MOCK_PRODUCTS[1]; // default: Sepatu Batik Lokal
-foreach ($SENDIN_MOCK_PRODUCTS as $p) {
-    if ((int)$p['id'] === $reqId) {
-        $product = $p;
-        break;
+$product = null;
+if ($SENDIN_DB_CONNECTED) {
+    try {
+        $product = sendin_repo_get_product(getDB(), $reqId);
+    } catch (Throwable $e) {
+        $product = null;
     }
 }
+if (!$product) {
+    foreach ($SENDIN_MOCK_PRODUCTS as $p) {
+        if ((int)$p['id'] === $reqId) {
+            $product = $p;
+            break;
+        }
+    }
+}
+if (!$product) {
+    $product = $SENDIN_MOCK_PRODUCTS[0] ?? [
+        'id' => 2, 'name' => 'Sepatu Batik Lokal', 'category' => 'Fashion',
+        'store' => 'Andi Footwear', 'store_address' => 'Jl. Malioboro 40, Yogyakarta',
+        'coords' => [-7.7926, 110.3658], 'price' => 249000, 'weight_gram' => 800,
+        'stock' => 12, 'rating' => 4.8, 'sold' => 94, 'active' => true,
+        'image' => 'sepatu-batik.jpeg', 'description' => 'Sepatu kanvas motif batik buatan pengrajin lokal Yogyakarta.'
+    ];
+}
+$loggedUser = sendin_current_user();
+$defaultBuyerName = $loggedUser['name'] ?? 'Rina Wijaya';
+$defaultBuyerPhone = ($loggedUser['phone'] ?? '') !== '' ? $loggedUser['phone'] : '0812-3456-7890';
 
 $pageTitle = $product['name'] . ' — Checkout Otomatis SendIn';
 $activeNav = 'beranda';
@@ -81,11 +102,11 @@ require_once __DIR__ . '/includes/header.php';
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div class="form-group">
             <label class="form-label" for="buyer-name">Nama Penerima</label>
-            <input class="form-input" id="buyer-name" type="text" value="Rina Wijaya" required>
+            <input class="form-input" id="buyer-name" type="text" value="<?= sendin_h($defaultBuyerName) ?>" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="buyer-phone">No. Telepon</label>
-            <input class="form-input" id="buyer-phone" type="tel" value="0812-3456-7890" required>
+            <input class="form-input" id="buyer-phone" type="tel" value="<?= sendin_h($defaultBuyerPhone) ?>" required>
           </div>
         </div>
 

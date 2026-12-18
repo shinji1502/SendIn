@@ -5,6 +5,24 @@ $pageTitle = $pageTitle ?? 'Portal Kurir Mitra — SendIn';
 $kurirNav = $kurirNav ?? 'tugas';
 $includeLeaflet = $includeLeaflet ?? false;
 $compactHeader = $compactHeader ?? false;
+
+$loggedUser = sendin_current_user();
+$activeCourierId = (int)($loggedUser['courier_id'] ?? 1);
+$activeCourier = $SENDIN_MOCK_COURIERS[0] ?? [
+    'id' => 1, 'name' => 'Budi Santoso', 'vehicle' => 'Honda Vario • AB 4123 XY', 'area' => 'Sleman Selatan'
+];
+foreach ($SENDIN_MOCK_COURIERS as $cItem) {
+    if ((int)$cItem['id'] === $activeCourierId) {
+        $activeCourier = $cItem;
+        break;
+    }
+}
+$initials = '';
+foreach (preg_split('/\s+/', trim($activeCourier['name'])) as $w) {
+    if ($w !== '') $initials .= strtoupper(substr($w, 0, 1));
+    if (strlen($initials) >= 2) break;
+}
+$initials = $initials ?: 'BS';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -54,10 +72,10 @@ $compactHeader = $compactHeader ?? false;
         </button>
 
         <a href="/logout.php" class="kurir-profile-pill" title="Keluar sesi Kurir">
-          <span class="kurir-avatar">BS</span>
+          <span class="kurir-avatar"><?= sendin_h($initials) ?></span>
           <div style="line-height:1.25;">
-            <div style="font-size:12px;font-weight:700;">Budi Santoso</div>
-            <div style="font-size:11px;color:var(--color-text-muted);">Vario AB 4123 XY • Sleman</div>
+            <div style="font-size:12px;font-weight:700;"><?= sendin_h($activeCourier['name']) ?></div>
+            <div style="font-size:11px;color:var(--color-text-muted);"><?= sendin_h($activeCourier['vehicle']) ?></div>
           </div>
         </a>
       </div>

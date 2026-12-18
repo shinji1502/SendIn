@@ -33,8 +33,8 @@ require_once __DIR__ . '/../includes/kurir-header.php';
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
           </span>
           <strong class="h3" style="font-size:16px;">Ambil / Unggah Foto Barang di Lokasi Penerima</strong>
-          <span class="text-secondary" style="font-size:12px;">Ketuk untuk buka kamera atau pilih foto • Wajib 1 foto bukti, tanpa tanda tangan digital</span>
-          <input type="file" id="pod-file-input" accept="image/*" capture="environment" class="sr-only">
+          <span class="text-secondary" style="font-size:12px;">Format JPG / PNG / WEBP maks. 5 MB • Wajib 1 foto bukti, tanpa tanda tangan digital</span>
+          <input type="file" id="pod-file-input" name="pod_photo" accept="image/jpeg,image/png,image/webp" capture="environment" class="sr-only">
         </label>
 
         <div style="text-align:center;">
