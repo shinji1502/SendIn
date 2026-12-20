@@ -21,42 +21,93 @@ Aplikasi web pengiriman lokal untuk produk UMKM berbasis HTML5, CSS3, JavaScript
 
 - `webserver/` — Dockerfile, `docker-compose.yml`, dan source code web PHP di `webserver/html/`
   - `api.php` — endpoint JSON & upload foto bukti terima
+  - `cek-db.php` — halaman uji koneksi ke MariaDB
   - `config/database.php` — koneksi MariaDB via PDO
   - `includes/sendin-repo.php` — fungsi query database & transaksi
   - `database/sendin_web.sql` — skema tabel dan data awal (seed)
   - `uploads/pod/` — penyimpanan foto bukti terima
-- `mariadb/` — konfigurasi container database MariaDB (`dbserver`)
+- `mariadb/` — konfigurasi container database MariaDB (`dbserver`, file compose: `docker-compose.db.yml`)
 - `nagios/` — konfigurasi monitoring Nagios Core
 - `docs/erd/` — dokumentasi ERD
 - `modul-tarif/` — modul perhitungan tarif
 
+## Prasyarat
+
+- **Docker Desktop** (Windows/macOS) atau **Docker Engine + Docker Compose** (Linux) dalam keadaan berjalan.
+- Terminal (PowerShell, CMD, Git Bash, WSL, atau terminal Linux/macOS) yang diarahkan ke folder utama proyek (`SendIn/`).
+
 ## Cara Menjalankan di Lokal
 
-1. **Buat jaringan Docker** (cukup sekali saja):
-   ```bash
-   docker network create BizByte
-   ```
+### 1. Buat jaringan Docker (cukup sekali saja)
+```bash
+docker network create BizByte
+```
+> *Jika muncul pesan `already exists`, lewati langkah ini dan lanjut ke langkah 2.*
 
-2. **Siapkan file `.env`** di masing-masing folder layanan sesuai `.env.example` (file `.env` tidak di-commit ke repository).
+### 2. Siapkan file `.env`
+Salin `.env.example` menjadi `.env` di folder `mariadb/` dan `webserver/` (file `.env` tidak di-commit ke repository):
 
-3. **Jalankan container database & webserver:**
-   ```bash
-   cd mariadb && docker compose up -d
-   cd ../webserver && docker compose up -d --build
-   ```
+- **Linux / macOS / Git Bash / WSL:**
+  ```bash
+  cp mariadb/.env.example mariadb/.env
+  cp webserver/.env.example webserver/.env
+  ```
+- **Windows PowerShell:**
+  ```powershell
+  Copy-Item mariadb\.env.example mariadb\.env
+  Copy-Item webserver\.env.example webserver\.env
+  ```
 
-4. **Import skema dan data awal ke MariaDB:**
-   ```bash
-   docker exec -i dbserver sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < webserver/html/database/sendin_web.sql
-   ```
+Buka kedua file `.env` tersebut dan sesuaikan nilainya. **Penting:** nilai `DB_PASSWORD` di `webserver/.env` harus **sama persis** dengan `MARIADB_PASSWORD` di `mariadb/.env`.
 
-5. **Pastikan folder upload bisa ditulis webserver** (kalau di Linux/WSL):
-   ```bash
-   chmod -R 777 webserver/html/uploads
-   ```
+Contoh `mariadb/.env`:
+```env
+MARIADB_ROOT_PASSWORD=password_root_kamu
+MARIADB_DATABASE=appdb
+MARIADB_USER=appuser
+MARIADB_PASSWORD=password_user_kamu
+```
 
-6. **Buka di browser:**
-   `http://localhost:8080`
+Contoh `webserver/.env`:
+```env
+DB_PASSWORD=password_user_kamu
+```
+
+### 3. Jalankan container database & webserver
+Perhatikan bahwa file compose di folder `mariadb` bernama `docker-compose.db.yml`, sehingga wajib menggunakan opsi `-f`.
+
+```bash
+cd mariadb
+docker compose -f docker-compose.db.yml up -d
+
+cd ../webserver
+docker compose up -d --build
+
+cd ..
+```
+Tunggu sekitar 10–15 detik agar MariaDB selesai inisialisasi, lalu cek status dengan `docker ps` dan pastikan `dbserver` dan `webserver` berstatus **Up**.
+
+### 4. Import skema dan data awal ke MariaDB
+Jalankan dari folder utama proyek (`SendIn/`):
+
+- **Linux / macOS / Git Bash / WSL:**
+  ```bash
+  docker exec -i dbserver sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < webserver/html/database/sendin_web.sql
+  ```
+- **Windows PowerShell:**
+  ```powershell
+  Get-Content webserver\html\database\sendin_web.sql | docker exec -i dbserver sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+  ```
+> *Jika tidak ada pesan error yang muncul, proses import berhasil.*
+
+### 5. Pastikan folder upload bisa ditulis webserver (khusus Linux / WSL / macOS)
+```bash
+chmod -R 777 webserver/html/uploads
+```
+
+### 6. Verifikasi & buka di browser
+1. Uji koneksi database: `http://localhost:8080/cek-db.php` (pastikan muncul **Koneksi ke database BERHASIL**).
+2. Buka aplikasi utama: `http://localhost:8080`
 
 ## Akun Demo
 
@@ -67,6 +118,16 @@ Semua akun demo menggunakan password: `demo123`
 | Pembeli | `rina.wijaya@email.com` |
 | Kurir | `budi.kurir@sendin.id` |
 | Admin UMKM | `admin@sendin.id` |
+
+## Troubleshooting Singkat
+
+- **`Conflict. The container name "/webserver" is already in use`:** hapus container lama dengan `docker rm -f webserver`, lalu jalankan ulang `docker compose up -d` di folder `webserver/`.
+- **`Access denied for user 'appuser'` saat import:** pastikan password di `mariadb/.env` dan `webserver/.env` sudah benar. Jika `.env` baru diubah setelah container pernah jalan, reset volume database di folder `mariadb/` dengan:
+  ```bash
+  docker compose -f docker-compose.db.yml down -v
+  docker compose -f docker-compose.db.yml up -d
+  ```
+- **`getaddrinfo for dbserver failed`:** pastikan container `dbserver` berjalan dan keduanya terhubung ke jaringan `BizByte` (`docker network connect BizByte dbserver` & `docker network connect BizByte webserver`).
 
 ## Teknologi
 
