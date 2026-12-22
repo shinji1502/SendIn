@@ -5,6 +5,11 @@ require_once __DIR__ . '/includes/header.php';
 ?>
 
 <main>
+  <?php if (!$SENDIN_DB_CONNECTED): ?>
+  <div role="alert" style="background:#FEF3C7;color:#92400E;padding:10px 16px;font-size:13px;text-align:center;font-weight:600;">
+    Database belum terhubung — katalog kosong. Import <code>database/sendin_web.sql</code> lalu muat ulang halaman.
+  </div>
+  <?php endif; ?>
   <!-- Hero Banner: Full-Bleed Jet Black & Electric Lime Editorial -->
   <section class="hero-banner">
     <div class="container">
@@ -91,6 +96,21 @@ require_once __DIR__ . '/includes/header.php';
           ['Rumah Tangga', '19 Produk', 'm3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10'],
           ['Minuman', '24 Produk', 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z']
         ];
+        // Jumlah produk aktif per kategori dihitung dari database; kategori tanpa produk (mis. Minuman) disembunyikan
+        $catCounts = [];
+        foreach ($SENDIN_MOCK_PRODUCTS as $prodItem) {
+          if (!empty($prodItem['active'])) {
+            $catCounts[$prodItem['category']] = ($catCounts[$prodItem['category']] ?? 0) + 1;
+          }
+        }
+        $iconByName = [];
+        foreach ($cats as [$iconName, , $iconPath]) {
+          $iconByName[$iconName] = $iconPath;
+        }
+        $cats = [['Semua', array_sum($catCounts) . ' Produk', $iconByName['Semua']]];
+        foreach ($catCounts as $catName => $catTotal) {
+          $cats[] = [$catName, $catTotal . ' Produk', $iconByName[$catName] ?? $iconByName['Kerajinan']];
+        }
         foreach ($cats as $idx => [$cName, $cCount, $cPath]):
         ?>
         <button type="button" class="category-card <?= $idx === 0 ? 'is-active' : '' ?>" data-cat-filter="<?= sendin_h($cName) ?>">

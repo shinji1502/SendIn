@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/mock-data.php';
+sendin_require_page_role('kurir'); // hanya akun kurir yang boleh membuka portal ini
 
 $pageTitle = $pageTitle ?? 'Portal Kurir Mitra — SendIn';
 $kurirNav = $kurirNav ?? 'tugas';

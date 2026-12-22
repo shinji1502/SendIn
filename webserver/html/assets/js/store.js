@@ -9,11 +9,6 @@
   const API_URL = '/api.php';
   let currentState = null;
 
-  function normalizeImageExt(file) {
-    if (!file || typeof file !== 'string') return '';
-    return file.replace(/\.jpg$/i, '.jpeg');
-  }
-
   function buildInitialState() {
     const seed = global.SENDIN_SEED || {};
     return {
@@ -59,9 +54,8 @@
     const st = load();
     const avail = Array.isArray(st.availableImages) ? st.availableImages : null;
     if (!file) return false;
-    const clean = normalizeImageExt(file);
     if (!avail) return true;
-    return avail.includes(clean) || avail.includes(file);
+    return avail.includes(file);
   }
 
   function nowDateFull() {
@@ -126,7 +120,9 @@
     });
     const json = await res.json().catch(() => ({ ok: false, error: 'Respons server tidak valid.' }));
     if (!res.ok || !json.ok) {
-      throw new Error(json.error || `Gagal memproses permintaan (${res.status}).`);
+      const err = new Error(json.error || `Gagal memproses permintaan (${res.status}).`);
+      err.status = res.status; // 401 = belum login, 403 = role tidak sesuai
+      throw err;
     }
     if (json.state) {
       applyState(json.state);
@@ -237,7 +233,6 @@
     load,
     refresh,
     hasImage,
-    normalizeImageExt,
     formatRp,
     formatKm,
     formatKg,

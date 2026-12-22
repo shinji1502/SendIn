@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/includes/mock-data.php';
+sendin_require_page_role('pembeli'); // pesanan hanya untuk pembeli yang sudah login
 $pageTitle = 'Daftar Pesanan Saya — SendIn';
 $activeNav = 'pesanan';
 $bodyClass = 'bg-surface has-bottom-nav';

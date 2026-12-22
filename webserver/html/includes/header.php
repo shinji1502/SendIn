@@ -47,10 +47,10 @@ $user = sendin_current_user();
         </div>
       </div>
 
-      <div class="navbar__search">
+      <form class="navbar__search" action="/index.php#kategori" method="get" role="search" data-search-form>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3" stroke-linecap="round"/></svg>
-        <input type="search" placeholder="Cari produk UMKM lokal..." data-catalog-search aria-label="Cari produk UMKM">
-      </div>
+        <input type="search" name="q" placeholder="Cari produk UMKM lokal..." data-catalog-search aria-label="Cari produk UMKM">
+      </form>
 
       <div class="navbar__actions">
         <a href="/kurir/index.php" class="portal-switcher" title="Buka Portal Kurir">Portal Kurir</a>
@@ -70,10 +70,10 @@ $user = sendin_current_user();
 
   <?php if ($activeNav === 'beranda'): ?>
   <div class="mobile-search-bar">
-    <div class="navbar__search" style="max-width:none;border-radius:12px;">
+    <form class="navbar__search" action="/index.php#kategori" method="get" role="search" data-search-form style="max-width:none;border-radius:12px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3" stroke-linecap="round"/></svg>
-      <input type="search" placeholder="Cari kopi, batik, sambal UMKM..." data-catalog-search aria-label="Cari produk UMKM">
-    </div>
+      <input type="search" name="q" placeholder="Cari kopi, batik, sambal UMKM..." data-catalog-search aria-label="Cari produk UMKM">
+    </form>
   </div>
   <?php endif; ?>
 </header>

@@ -1,11 +1,13 @@
 <?php
 /**
- * SendIn — Pure PHP 8+ MariaDB PDO Connection (config/database.php)
- * Reads credentials strictly from environment variables (matching webserver/docker-compose.yml & cek-db.php).
- * Never hardcodes database passwords.
+ * SendIn — Koneksi MariaDB via PDO (config/database.php)
+ * Kredensial dibaca dari environment variable (sesuai webserver/docker-compose.yml), tanpa hardcode password.
  */
 
 declare(strict_types=1);
+
+// Seluruh waktu aplikasi memakai WIB agar konsisten dengan data di database
+date_default_timezone_set('Asia/Jakarta');
 
 function getDB(): PDO {
     static $pdo = null;
@@ -26,9 +28,7 @@ function getDB(): PDO {
     $pass = getenv('DB_PASSWORD');
 
     if ($pass === false || $pass === '') {
-        throw new RuntimeException(
-            'Environment variable DB_PASSWORD belum tersedia di container webserver.'
-        );
+        throw new RuntimeException('Environment variable DB_PASSWORD belum tersedia di container webserver.');
     }
 
     $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $name);
@@ -37,6 +37,8 @@ function getDB(): PDO {
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES   => false,
+        // Sesi database ikut WIB supaya jam timeline tidak bergeser 7 jam
+        PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+07:00'",
     ]);
 
     return $pdo;

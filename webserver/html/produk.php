@@ -58,9 +58,8 @@ require_once __DIR__ . '/includes/header.php';
           <?php else: ?>
           <div class="img-fallback" style="background:linear-gradient(145deg,#F5F6F8 0%,#E8ECEF 100%);">
             <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="1.6" aria-hidden="true">
-              <path d="M12 3c1.2 1.6 1.8 2.8 1.8 3.8a1.8 1.8 0 1 1-3.6 0C10.2 5.8 10.8 4.6 12 3Z" fill="#B8E62E"/>
-              <rect x="7" y="10" width="10" height="11" rx="2.5" fill="#FFFFFF" stroke="#0F1115"/>
-              <path d="M10 14h4M10 17h4" stroke="#4D7C0F" stroke-linecap="round"/>
+              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" fill="#B8E62E"/>
+              <path d="m3.3 7 8.7 5 8.7-5M12 22V12" stroke="#4D7C0F"/>
             </svg>
             <strong style="font-size:15px;color:var(--color-text-primary);margin-top:4px;"><?= sendin_h($product['name']) ?></strong>
             <span style="font-size:12px;color:var(--color-text-secondary);"><?= sendin_h($product['store']) ?> • <?= sendin_h($product['category']) ?></span>
@@ -82,7 +81,7 @@ require_once __DIR__ . '/includes/header.php';
 
           <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:8px;">
             <div>
-              <div class="text-secondary" style="font-size:12px;">Harga Satuan</div>
+              <div class="text-secondary" style="font-size:12px;">Harga Satuan • Stok <?= (int)$product['stock'] ?></div>
               <div style="font-family:var(--font-display);font-size:30px;font-weight:800;"><?= sendin_format_rp($product['price']) ?></div>
             </div>
 
@@ -96,7 +95,7 @@ require_once __DIR__ . '/includes/header.php';
       </div>
 
       <!-- Right: Delivery Form, Leaflet Map Pin & Auto Tariff Card (NO Payment Gateway / COD) -->
-      <form id="checkout-form" class="card" data-product-id="<?= (int)$product['id'] ?>" style="display:flex;flex-direction:column;gap:16px;">
+      <form id="checkout-form" class="card" data-product-id="<?= (int)$product['id'] ?>" data-product="<?= sendin_h((string)json_encode($product, JSON_UNESCAPED_UNICODE)) ?>" style="display:flex;flex-direction:column;gap:16px;">
         <h2 class="h2">Checkout &amp; Pengiriman Otomatis</h2>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">

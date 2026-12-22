@@ -67,7 +67,7 @@ require_once __DIR__ . '/../includes/kurir-header.php';
   <section class="rute-map-area" aria-label="Peta Rute Pengantaran OpenStreetMap">
     <div class="rute-eta-overlay">
       <span>➤</span>
-      <span id="rute-eta-pill">4,2 km • Estimasi 14 Menit (OSRM)</span>
+      <span id="rute-eta-pill">4,2 km • Estimasi 14 Menit (OpenStreetMap)</span>
     </div>
     <div id="kurir-route-map" class="rute-map-canvas"></div>
   </section>
