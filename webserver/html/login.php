@@ -9,7 +9,7 @@ function sendin_role_redirect(string $role): string {
     };
 }
 
-function sendin_login_user_row(PDO $pdo, array $userRow): never {
+function sendin_login_user_row(PDO $pdo, array $userRow, string $next = ''): never {
     $courierId = null;
     if ($userRow['role'] === 'kurir') {
         $cStmt = $pdo->prepare('SELECT id FROM couriers WHERE user_id = ? LIMIT 1');
@@ -31,12 +31,15 @@ function sendin_login_user_row(PDO $pdo, array $userRow): never {
         'courier_id' => $courierId,
     ];
 
-    header('Location: ' . sendin_role_redirect($userRow['role']));
+    header('Location: ' . (sendin_safe_next($next, $userRow['role']) ?: sendin_role_redirect($userRow['role'])));
     exit;
 }
 
 $authError = '';
 $activeTab = 'masuk';
+// Halaman tujuan setelah login (mis. dari halaman yang butuh login); divalidasi di sendin_safe_next()
+$loginNext = (string)($_GET['next'] ?? $_POST['next'] ?? '');
+$nextQuery = $loginNext !== '' ? '&next=' . rawurlencode($loginNext) : '';
 
 // 1. Handle Demo Quick-Login via MariaDB seeded demo users
 $demoRole = $_GET['demo'] ?? null;
@@ -53,7 +56,7 @@ if ($demoRole && isset($demoEmailMap[$demoRole])) {
         $stmt->execute([$demoEmailMap[$demoRole]]);
         $demoUser = $stmt->fetch();
         if ($demoUser) {
-            sendin_login_user_row($pdo, $demoUser);
+            sendin_login_user_row($pdo, $demoUser, $loginNext);
         }
         $authError = 'Akun demo belum tersedia di database. Pastikan sendin_web.sql sudah di-import.';
     } catch (Throwable $e) {
@@ -99,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'email' => $email,
                             'phone' => $phone,
                             'role'  => 'pembeli',
-                        ]);
+                        ], $loginNext);
                     }
                 }
             } else {
@@ -107,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([$email]);
                 $userRow = $stmt->fetch();
                 if ($userRow && password_verify($password, (string)$userRow['password_hash'])) {
-                    sendin_login_user_row($pdo, $userRow);
+                    sendin_login_user_row($pdo, $userRow, $loginNext);
                 } else {
                     $authError = 'Email atau kata sandi tidak cocok. Untuk akun demo, gunakan kata sandi: demo123';
                 }
@@ -176,6 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       <form method="post" action="/login.php" style="display:flex;flex-direction:column;gap:16px;">
         <input type="hidden" name="auth_mode" id="auth-mode" value="<?= sendin_h($activeTab) ?>">
+        <input type="hidden" name="next" value="<?= sendin_h($loginNext) ?>">
 
         <div class="form-group" id="register-name-group" style="display:<?= $activeTab === 'daftar' ? 'flex' : 'none' ?>;">
           <label class="form-label" for="auth-nama">Nama Lengkap</label>
@@ -208,9 +212,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <p class="text-secondary" style="font-size:12px;margin-top:2px;">Terhubung langsung ke tabel <code>users</code> MariaDB (sandi demo: <code>demo123</code>).</p>
         </div>
         <div class="demo-pills">
-          <a href="/login.php?demo=pembeli" class="demo-pill">👤 Demo Pembeli</a>
-          <a href="/login.php?demo=kurir" class="demo-pill">🛵 Demo Kurir</a>
-          <a href="/login.php?demo=admin" class="demo-pill">🛡️ Demo Admin UMKM</a>
+          <a href="/login.php?demo=pembeli<?= sendin_h($nextQuery) ?>" class="demo-pill">👤 Demo Pembeli</a>
+          <a href="/login.php?demo=kurir<?= sendin_h($nextQuery) ?>" class="demo-pill">🛵 Demo Kurir</a>
+          <a href="/login.php?demo=admin<?= sendin_h($nextQuery) ?>" class="demo-pill">🛡️ Demo Admin UMKM</a>
         </div>
       </div>
 

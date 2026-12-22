@@ -31,6 +31,8 @@ Aplikasi web pengiriman lokal untuk produk UMKM berbasis HTML5, CSS3, JavaScript
 - `docs/erd/` — dokumentasi ERD
 - `modul-tarif/` — modul perhitungan tarif
 
+> **Catatan:** `modul-tarif/` dan `docs/erd/` disimpan sebagai arsip tugas terpisah. Web utama tidak memakainya; aplikasi berjalan lewat `webserver/html/api.php` dan skema `webserver/html/database/sendin_web.sql`.
+
 ## Prasyarat
 
 - **Docker Desktop** (Windows/macOS) atau **Docker Engine + Docker Compose** (Linux) dalam keadaan berjalan.
@@ -131,7 +133,7 @@ Semua akun demo menggunakan password: `demo123`
 
 ## Teknologi
 
-- Frontend: HTML5, CSS3, Vanilla JavaScript, Leaflet + OSRM (peta rute)
+- Frontend: HTML5, CSS3, Vanilla JavaScript, Leaflet + OpenStreetMap (peta rute)
 - Backend: PHP 8.2 (`pdo_mysql`, prepared statements)
 - Database: MariaDB 12.3
 - Infrastruktur: Docker Compose (Apache, MariaDB, Nagios Core)

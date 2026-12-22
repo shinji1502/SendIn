@@ -1,2 +1,7 @@
+# Blokir file sensitif (berlaku bila AllowOverride aktif di Apache)
+<FilesMatch "^\.env|\.sql$">
+  Require all denied
+</FilesMatch>
+
 DirectoryIndex index.php index.html
 Options -Indexes

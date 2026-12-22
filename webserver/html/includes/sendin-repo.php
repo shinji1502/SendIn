@@ -1,12 +1,18 @@
 <?php
 /**
- * SendIn — MariaDB Repository & Domain Logic (Pure PHP 8+ PDO)
- * All queries use PDO prepared statements and transactions.
+ * SendIn — Repository & logika bisnis MariaDB (Pure PHP 8+ PDO).
+ * Semua query memakai prepared statement; operasi multi-tabel memakai transaksi.
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
+
+/** Dilempar saat akun login mencoba mengubah data milik akun lain (jadi HTTP 403). */
+class SendinForbiddenException extends RuntimeException {}
+
+/** Pengiriman dianggap tepat waktu bila foto bukti diunggah maksimal sekian menit setelah pesanan dibuat. */
+const SENDIN_SLA_MENIT = 120;
 
 function sendin_status_to_ui(string $dbStatus): string {
     return match ($dbStatus) {
@@ -21,15 +27,14 @@ function sendin_status_to_ui(string $dbStatus): string {
 }
 
 function sendin_status_to_db(string $status): string {
-    $norm = strtolower(trim($status));
-    return match ($norm) {
-        'menunggu'                                  => 'menunggu',
-        'dijemput'                                  => 'dijemput',
+    return match (strtolower(trim($status))) {
+        'menunggu'                                   => 'menunggu',
+        'dijemput'                                   => 'dijemput',
         'menuju_alamat', 'sedang menuju alamat anda' => 'menuju_alamat',
-        'selesai', 'pesanan tiba'                   => 'selesai',
-        'dibatalkan'                                => 'dibatalkan',
-        'gagal'                                     => 'gagal',
-        default                                     => 'menunggu',
+        'selesai', 'pesanan tiba'                    => 'selesai',
+        'dibatalkan'                                 => 'dibatalkan',
+        'gagal'                                      => 'gagal',
+        default                                      => 'menunggu',
     };
 }
 
@@ -51,24 +56,35 @@ function sendin_courier_status_to_db(string $status): string {
     };
 }
 
+function sendin_bulan_id(int $n): string {
+    static $bulan = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    return $bulan[$n] ?? '';
+}
+
 function sendin_format_date_id(?string $datetime): string {
     if (!$datetime) return 'Hari ini';
     $ts = strtotime($datetime);
     if (!$ts) return $datetime;
-    $months = [1=>'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-    $today = date('Y-m-d');
-    if (date('Y-m-d', $ts) === $today) {
+    if (date('Y-m-d', $ts) === date('Y-m-d')) {
         return 'Hari ini';
     }
-    return date('d', $ts) . ' ' . $months[(int)date('n', $ts)] . ' ' . date('Y', $ts);
+    return date('d', $ts) . ' ' . sendin_bulan_id((int)date('n', $ts)) . ' ' . date('Y', $ts);
 }
 
 function sendin_format_pod_ts(?string $datetime): ?string {
     if (!$datetime) return null;
     $ts = strtotime($datetime);
     if (!$ts) return $datetime;
-    $months = [1=>'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-    return date('d', $ts) . ' ' . $months[(int)date('n', $ts)] . ' ' . date('Y', $ts) . ' • ' . date('H:i', $ts) . ' WIB';
+    return date('d', $ts) . ' ' . sendin_bulan_id((int)date('n', $ts)) . ' ' . date('Y', $ts) . ' • ' . date('H:i', $ts) . ' WIB';
+}
+
+/** Jarak jalan perkiraan (Haversine x 1,22) — rumus sama dengan SendInMap.calcDistanceKm di map.js. */
+function sendin_distance_km(float $lat1, float $lng1, float $lat2, float $lng2): float {
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLng = deg2rad($lng2 - $lng1);
+    $h = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+    $straight = 2 * 6371.0 * asin(sqrt($h));
+    return max(0.8, round($straight * 1.22, 1));
 }
 
 function sendin_calc_tariff(float $distanceKm, int $weightGrams, array $tariff): array {
@@ -101,8 +117,7 @@ function sendin_available_images(): array {
 }
 
 function sendin_repo_get_tariff(PDO $pdo): array {
-    $stmt = $pdo->query('SELECT id, base_fee, per_km_fee, per_kg_fee FROM tariff_rules ORDER BY id ASC LIMIT 1');
-    $row = $stmt->fetch();
+    $row = $pdo->query('SELECT base_fee, per_km_fee, per_kg_fee FROM tariff_rules ORDER BY id ASC LIMIT 1')->fetch();
     if (!$row) {
         return ['base' => 4300, 'baseKm' => 2, 'perKm' => 2000, 'perKg' => 1000];
     }
@@ -114,6 +129,40 @@ function sendin_repo_get_tariff(PDO $pdo): array {
     ];
 }
 
+/** Total qty terjual per produk (pesanan batal/gagal tidak dihitung). */
+function sendin_repo_sold_map(PDO $pdo): array {
+    $rows = $pdo->query(
+        "SELECT product_id, COALESCE(SUM(qty), 0) AS sold_qty
+         FROM orders WHERE status NOT IN ('dibatalkan', 'gagal') GROUP BY product_id"
+    )->fetchAll();
+    $map = [];
+    foreach ($rows as $r) {
+        $map[(int)$r['product_id']] = (int)$r['sold_qty'];
+    }
+    return $map;
+}
+
+function sendin_repo_map_product(array $r, int $sold, array $avail): array {
+    $img = $r['image_file'] ?: 'kopi-robusta.jpeg';
+    return [
+        'id'            => (int)$r['id'],
+        'name'          => $r['name'],
+        'category'      => $r['category'],
+        'store'         => $r['store_name'],
+        'store_address' => $r['store_address'],
+        'coords'        => [(float)$r['store_lat'], (float)$r['store_lng']],
+        'price'         => (int)$r['price'],
+        'weight_gram'   => (int)$r['weight_grams'],
+        'stock'         => (int)$r['stock'],
+        'rating'        => (float)$r['rating'],
+        'sold'          => $sold,
+        'active'        => ((int)$r['is_active'] === 1),
+        'image'         => $img,
+        'imageExists'   => in_array($img, $avail, true),
+        'description'   => (string)($r['description'] ?? ''),
+    ];
+}
+
 function sendin_repo_get_products(PDO $pdo, bool $onlyActive = false): array {
     $sql = 'SELECT id, store_name, store_address, store_lat, store_lng, category, name, description,
                    price, weight_grams, stock, rating, image_file, is_active
@@ -122,44 +171,15 @@ function sendin_repo_get_products(PDO $pdo, bool $onlyActive = false): array {
         $sql .= ' WHERE is_active = 1';
     }
     $sql .= ' ORDER BY id ASC';
+
     $rows = $pdo->query($sql)->fetchAll();
-
-    // Count sold quantities per product from non-canceled orders
-    $soldRows = $pdo->query(
-        "SELECT product_id, COALESCE(SUM(qty), 0) AS sold_qty
-         FROM orders WHERE status <> 'dibatalkan' GROUP BY product_id"
-    )->fetchAll();
-    $soldMap = [];
-    foreach ($soldRows as $sr) {
-        $soldMap[(int)$sr['product_id']] = (int)$sr['sold_qty'];
-    }
-
-    $baseSold = [1 => 126, 2 => 93, 3 => 209, 4 => 340, 5 => 75, 6 => 63];
+    $soldMap = sendin_repo_sold_map($pdo);
     $avail = sendin_available_images();
+
     $result = [];
-
     foreach ($rows as $r) {
-        $id = (int)$r['id'];
-        $img = $r['image_file'] ?: 'kopi-robusta.jpeg';
-        $result[] = [
-            'id'            => $id,
-            'name'          => $r['name'],
-            'category'      => $r['category'],
-            'store'         => $r['store_name'],
-            'store_address' => $r['store_address'],
-            'coords'        => [(float)$r['store_lat'], (float)$r['store_lng']],
-            'price'         => (int)$r['price'],
-            'weight_gram'   => (int)$r['weight_grams'],
-            'stock'         => (int)$r['stock'],
-            'rating'        => (float)$r['rating'],
-            'sold'          => ($baseSold[$id] ?? 10) + ($soldMap[$id] ?? 0),
-            'active'        => ((int)$r['is_active'] === 1),
-            'image'         => $img,
-            'imageExists'   => in_array($img, $avail, true),
-            'description'   => (string)($r['description'] ?? ''),
-        ];
+        $result[] = sendin_repo_map_product($r, $soldMap[(int)$r['id']] ?? 0, $avail);
     }
-
     return $result;
 }
 
@@ -173,61 +193,60 @@ function sendin_repo_get_product(PDO $pdo, int $id): ?array {
     $r = $stmt->fetch();
     if (!$r) return null;
 
-    $avail = sendin_available_images();
-    $img = $r['image_file'] ?: 'kopi-robusta.jpeg';
-    return [
-        'id'            => (int)$r['id'],
-        'name'          => $r['name'],
-        'category'      => $r['category'],
-        'store'         => $r['store_name'],
-        'store_address' => $r['store_address'],
-        'coords'        => [(float)$r['store_lat'], (float)$r['store_lng']],
-        'price'         => (int)$r['price'],
-        'weight_gram'   => (int)$r['weight_grams'],
-        'stock'         => (int)$r['stock'],
-        'rating'        => (float)$r['rating'],
-        'sold'          => 94,
-        'active'        => ((int)$r['is_active'] === 1),
-        'image'         => $img,
-        'imageExists'   => in_array($img, $avail, true),
-        'description'   => (string)($r['description'] ?? ''),
-    ];
+    $soldStmt = $pdo->prepare(
+        "SELECT COALESCE(SUM(qty), 0) FROM orders WHERE product_id = ? AND status NOT IN ('dibatalkan', 'gagal')"
+    );
+    $soldStmt->execute([$id]);
+
+    return sendin_repo_map_product($r, (int)$soldStmt->fetchColumn(), sendin_available_images());
 }
 
-function sendin_repo_get_couriers(PDO $pdo): array {
+function sendin_repo_get_couriers(PDO $pdo, ?int $onlyId = null): array {
     $sql = 'SELECT c.id, c.user_id, u.name, u.email, u.phone,
                    c.vehicle_name, c.plate_number, c.capacity_kg, c.area,
                    c.lat, c.lng, c.is_online, c.status
             FROM couriers c
-            INNER JOIN users u ON u.id = c.user_id
-            ORDER BY c.id ASC';
-    $rows = $pdo->query($sql)->fetchAll();
+            INNER JOIN users u ON u.id = c.user_id';
+    $params = [];
+    if ($onlyId !== null) {
+        $sql .= ' WHERE c.id = ?';
+        $params[] = $onlyId;
+    }
+    $sql .= ' ORDER BY c.id ASC';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+
     $result = [];
-    foreach ($rows as $r) {
+    foreach ($stmt->fetchAll() as $r) {
         $capNum = (float)$r['capacity_kg'];
         $capStr = (fmod($capNum, 1.0) == 0.0 ? (string)(int)$capNum : number_format($capNum, 1, ',', '.')) . ' kg';
         $result[] = [
-            'id'           => (int)$r['id'],
-            'userId'       => (int)$r['user_id'],
-            'name'         => $r['name'],
-            'email'        => $r['email'],
-            'phone'        => $r['phone'],
-            'vehicleName'  => $r['vehicle_name'],
-            'plateNumber'  => $r['plate_number'],
-            'vehicle'      => trim($r['vehicle_name'] . ' • ' . $r['plate_number']),
-            'capacityKg'   => $capNum,
-            'capacity'     => $capStr,
-            'area'         => $r['area'],
-            'coords'       => [(float)$r['lat'], (float)$r['lng']],
-            'isOnline'     => ((int)$r['is_online'] === 1),
-            'statusDb'     => $r['status'],
-            'status'       => sendin_courier_status_to_ui($r['status']),
+            'id'          => (int)$r['id'],
+            'userId'      => (int)$r['user_id'],
+            'name'        => $r['name'],
+            'email'       => $r['email'],
+            'phone'       => $r['phone'],
+            'vehicleName' => $r['vehicle_name'],
+            'plateNumber' => $r['plate_number'],
+            'vehicle'     => trim($r['vehicle_name'] . ' • ' . $r['plate_number']),
+            'capacityKg'  => $capNum,
+            'capacity'    => $capStr,
+            'area'        => $r['area'],
+            'coords'      => [(float)$r['lat'], (float)$r['lng']],
+            'isOnline'    => ((int)$r['is_online'] === 1),
+            'statusDb'    => $r['status'],
+            'status'      => sendin_courier_status_to_ui($r['status']),
         ];
     }
     return $result;
 }
 
-function sendin_repo_get_orders(PDO $pdo, ?int $buyerId = null, ?int $courierId = null): array {
+/**
+ * Daftar pesanan. Filter $buyerId (pembeli) / $courierId (kurir) / $orderId (satu pesanan).
+ * Tanpa filter = semua pesanan (hanya untuk admin).
+ */
+function sendin_repo_get_orders(PDO $pdo, ?int $buyerId = null, ?int $courierId = null, ?int $orderId = null): array {
     $where = [];
     $params = [];
     if ($buyerId !== null) {
@@ -238,8 +257,13 @@ function sendin_repo_get_orders(PDO $pdo, ?int $buyerId = null, ?int $courierId 
         $where[] = 'o.courier_id = ?';
         $params[] = $courierId;
     }
+    if ($orderId !== null) {
+        $where[] = 'o.id = ?';
+        $params[] = $orderId;
+    }
+
     $sql = 'SELECT o.*, p.name AS product_name, p.image_file AS product_image,
-                   p.store_name, p.store_address, p.store_lat, p.store_lng, p.price AS unit_price,
+                   p.store_name, p.store_address, p.store_lat, p.store_lng,
                    cu.name AS courier_name, c.vehicle_name, c.plate_number
             FROM orders o
             INNER JOIN products p ON p.id = o.product_id
@@ -253,31 +277,27 @@ function sendin_repo_get_orders(PDO $pdo, ?int $buyerId = null, ?int $courierId 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
-
     if (!$rows) return [];
 
-    $orderIds = array_map(fn($r) => (int)$r['id'], $rows);
-    $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+    $ids = array_map(fn($r) => (int)$r['id'], $rows);
+    $marks = implode(',', array_fill(0, count($ids), '?'));
     $tlStmt = $pdo->prepare(
-        "SELECT id, order_id, status_label, description, created_at
-         FROM order_timeline
-         WHERE order_id IN ($placeholders)
+        "SELECT order_id, status_label, description, created_at
+         FROM order_timeline WHERE order_id IN ($marks)
          ORDER BY created_at DESC, id DESC"
     );
-    $tlStmt->execute($orderIds);
+    $tlStmt->execute($ids);
+
     $tlMap = [];
-    $months = [1=>'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
     $today = date('Y-m-d');
     foreach ($tlStmt->fetchAll() as $t) {
-        $oid = (int)$t['order_id'];
         $ts = strtotime($t['created_at']);
         $dayStr = ($ts && date('Y-m-d', $ts) === $today)
             ? 'Hari ini'
-            : ($ts ? date('d', $ts) . ' ' . $months[(int)date('n', $ts)] : 'Hari ini');
-        $timeStr = $ts ? date('H:i', $ts) : '--:--';
-        $tlMap[$oid][] = [
+            : ($ts ? date('d', $ts) . ' ' . sendin_bulan_id((int)date('n', $ts)) : 'Hari ini');
+        $tlMap[(int)$t['order_id']][] = [
             'day'   => $dayStr,
-            'time'  => $timeStr,
+            'time'  => $ts ? date('H:i', $ts) : '--:--',
             'title' => $t['status_label'],
             'desc'  => $t['description'],
         ];
@@ -286,7 +306,7 @@ function sendin_repo_get_orders(PDO $pdo, ?int $buyerId = null, ?int $courierId 
     $result = [];
     foreach ($rows as $r) {
         $oid = (int)$r['id'];
-        $courierVehicle = trim(($r['vehicle_name'] ?? '') . ' ' . ($r['plate_number'] ?? ''));
+        $vehicle = trim(($r['vehicle_name'] ?? '') . ' ' . ($r['plate_number'] ?? ''));
         $result[] = [
             'id'             => $oid,
             'resi'           => $r['resi_code'],
@@ -307,11 +327,11 @@ function sendin_repo_get_orders(PDO $pdo, ?int $buyerId = null, ?int $courierId 
             'buyerName'      => $r['recipient_name'],
             'buyerPhone'     => $r['recipient_phone'],
             'destAddress'    => $r['delivery_address'],
-            'destNote'       => (string)($r['pod_note'] ?? ''),
+            'destNote'       => (string)($r['delivery_note'] ?? ''),
             'destCoords'     => [(float)$r['delivery_lat'], (float)$r['delivery_lng']],
             'courierId'      => $r['courier_id'] !== null ? (int)$r['courier_id'] : null,
             'courierName'    => $r['courier_name'] ?? 'Menunggu Kurir',
-            'courierVehicle' => $courierVehicle !== '' ? $courierVehicle : 'Armada SendIn',
+            'courierVehicle' => $vehicle !== '' ? $vehicle : 'Armada SendIn',
             'statusDb'       => $r['status'],
             'status'         => sendin_status_to_ui($r['status']),
             'etaText'        => $r['eta_text'] ?: 'Hari ini, ± 25 – 35 menit',
@@ -324,96 +344,154 @@ function sendin_repo_get_orders(PDO $pdo, ?int $buyerId = null, ?int $courierId 
     return $result;
 }
 
-function sendin_repo_get_kpis(PDO $pdo): array {
-    $ordStats = $pdo->query(
-        "SELECT
-            COUNT(*) AS total_orders,
-            SUM(CASE WHEN status IN ('menunggu','dijemput','menuju_alamat') THEN 1 ELSE 0 END) AS active_orders,
-            SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) AS done_orders,
-            SUM(CASE WHEN status = 'gagal' THEN 1 ELSE 0 END) AS dispute_orders,
-            COALESCE(ROUND(AVG(shipping_fee)), 9850) AS avg_fee
-         FROM orders"
-    )->fetch();
-
-    $courierStats = $pdo->query(
-        "SELECT
-            COUNT(*) AS total_couriers,
-            SUM(CASE WHEN is_online = 1 AND status <> 'nonaktif' THEN 1 ELSE 0 END) AS online_couriers
-         FROM couriers"
-    )->fetch();
-
-    $done = (int)($ordStats['done_orders'] ?? 0);
-    $failed = (int)($ordStats['dispute_orders'] ?? 0);
-    $onTimePct = ($done + $failed) > 0
-        ? round((($done + 26) / ($done + $failed + 27)) * 100, 1)
-        : 96.4;
-
+function sendin_repo_empty_kpis(): array {
     return [
-        'totalOrders'    => (int)($ordStats['total_orders'] ?? 0),
-        'activeOrders'   => (int)($ordStats['active_orders'] ?? 0),
-        'doneOrders'     => $done,
-        'disputeOrders'  => $failed,
-        'avgFee'         => (int)($ordStats['avg_fee'] ?? 9850),
-        'onlineCouriers' => (int)($courierStats['online_couriers'] ?? 0),
-        'totalCouriers'  => (int)($courierStats['total_couriers'] ?? 0),
-        'onTimePct'      => $onTimePct,
+        'totalOrders'    => 0,
+        'activeOrders'   => 0,
+        'doneOrders'     => 0,
+        'disputeOrders'  => 0,
+        'avgFee'         => 0,
+        'onlineCouriers' => 0,
+        'totalCouriers'  => 0,
+        'onTimePct'      => null,
     ];
 }
 
-function sendin_repo_bootstrap(PDO $pdo, ?array $sessionUser = null): array {
-    $couriers = sendin_repo_get_couriers($pdo);
-    $activeCourierId = (int)($sessionUser['courier_id'] ?? 1);
+/** KPI dashboard admin: semua angka dihitung langsung dari tabel orders & couriers. */
+function sendin_repo_get_kpis(PDO $pdo): array {
+    $menit = (int)SENDIN_SLA_MENIT;
+    $o = $pdo->query(
+        "SELECT
+            COUNT(*) AS total_orders,
+            SUM(status IN ('menunggu','dijemput','menuju_alamat')) AS active_orders,
+            SUM(status = 'selesai') AS done_orders,
+            SUM(status = 'gagal') AS failed_orders,
+            SUM(status = 'selesai' AND pod_at IS NOT NULL AND TIMESTAMPDIFF(MINUTE, created_at, pod_at) <= $menit) AS ontime_orders,
+            ROUND(AVG(CASE WHEN status NOT IN ('dibatalkan','gagal') THEN shipping_fee END)) AS avg_fee
+         FROM orders"
+    )->fetch();
+
+    $c = $pdo->query(
+        "SELECT COUNT(*) AS total_couriers,
+                SUM(is_online = 1 AND status <> 'nonaktif') AS online_couriers
+         FROM couriers"
+    )->fetch();
+
+    $done = (int)($o['done_orders'] ?? 0);
+    $ontime = (int)($o['ontime_orders'] ?? 0);
+
+    return [
+        'totalOrders'    => (int)($o['total_orders'] ?? 0),
+        'activeOrders'   => (int)($o['active_orders'] ?? 0),
+        'doneOrders'     => $done,
+        'disputeOrders'  => (int)($o['failed_orders'] ?? 0),
+        'avgFee'         => (int)($o['avg_fee'] ?? 0),
+        'onlineCouriers' => (int)($c['online_couriers'] ?? 0),
+        'totalCouriers'  => (int)($c['total_couriers'] ?? 0),
+        'onTimePct'      => $done > 0 ? round($ontime / $done * 100, 1) : null,
+    ];
+}
+
+/** Tren ketepatan waktu 7 hari terakhir. Hari tanpa pengiriman selesai bernilai null. */
+function sendin_repo_get_sla_trend(PDO $pdo): array {
+    $stmt = $pdo->prepare(
+        "SELECT DATE(pod_at) AS tgl, COUNT(*) AS total,
+                SUM(TIMESTAMPDIFF(MINUTE, created_at, pod_at) <= ?) AS tepat
+         FROM orders
+         WHERE status = 'selesai' AND pod_at IS NOT NULL AND pod_at >= (CURDATE() - INTERVAL 6 DAY)
+         GROUP BY DATE(pod_at)"
+    );
+    $stmt->execute([SENDIN_SLA_MENIT]);
+    $perHari = [];
+    foreach ($stmt->fetchAll() as $r) {
+        $perHari[$r['tgl']] = $r;
+    }
+
+    $namaHari = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    $trend = [];
+    for ($i = 6; $i >= 0; $i--) {
+        $ts = strtotime("-$i day");
+        $tgl = date('Y-m-d', $ts);
+        $row = $perHari[$tgl] ?? null;
+        $total = $row ? (int)$row['total'] : 0;
+        $trend[] = [
+            'day'   => $namaHari[(int)date('w', $ts)],
+            'date'  => $tgl,
+            'total' => $total,
+            'pct'   => $total > 0 ? round(((int)$row['tepat']) / $total * 100, 1) : null,
+            'today' => ($i === 0),
+        ];
+    }
+    return $trend;
+}
+
+/** Data awal untuk frontend, disesuaikan dengan role akun yang sedang login. */
+function sendin_repo_bootstrap(PDO $pdo, ?array $user = null): array {
+    $role = $user['role'] ?? null;
+    $courierId = (int)($user['courier_id'] ?? 0);
+
+    $orders = [];
+    $couriers = [];
+    $kpis = sendin_repo_empty_kpis();
+    $slaTrend = [];
     $courierOnline = true;
-    foreach ($couriers as $c) {
-        if ($c['id'] === $activeCourierId) {
-            $courierOnline = $c['isOnline'];
-            break;
+
+    if ($role === 'admin') {
+        $orders = sendin_repo_get_orders($pdo);
+        $couriers = sendin_repo_get_couriers($pdo);
+        $kpis = sendin_repo_get_kpis($pdo);
+        $slaTrend = sendin_repo_get_sla_trend($pdo);
+    } elseif ($role === 'pembeli') {
+        $orders = sendin_repo_get_orders($pdo, (int)$user['id']);
+    } elseif ($role === 'kurir' && $courierId > 0) {
+        $orders = sendin_repo_get_orders($pdo, null, $courierId);
+        $couriers = sendin_repo_get_couriers($pdo, $courierId);
+        if ($couriers) {
+            $courierOnline = $couriers[0]['isOnline'];
         }
     }
 
     return [
         'dbConnected'     => true,
-        'products'        => sendin_repo_get_products($pdo, false),
-        'orders'          => sendin_repo_get_orders($pdo),
+        'role'            => $role,
+        // Katalog publik hanya produk aktif; admin melihat semuanya termasuk Draft
+        'products'        => sendin_repo_get_products($pdo, $role !== 'admin'),
+        'orders'          => $orders,
         'couriers'        => $couriers,
         'tariff'          => sendin_repo_get_tariff($pdo),
-        'kpis'            => sendin_repo_get_kpis($pdo),
+        'kpis'            => $kpis,
         'courierOnline'   => $courierOnline,
-        'activeCourierId' => $activeCourierId,
+        'activeCourierId' => $courierId,
         'availableImages' => sendin_available_images(),
-        'slaTrend'        => [
-            ['day' => 'Sen', 'pct' => 95.2, 'today' => false],
-            ['day' => 'Sel', 'pct' => 96.0, 'today' => false],
-            ['day' => 'Rab', 'pct' => 95.8, 'today' => false],
-            ['day' => 'Kam', 'pct' => 97.1, 'today' => false],
-            ['day' => 'Jum', 'pct' => 96.5, 'today' => false],
-            ['day' => 'Sab', 'pct' => 96.8, 'today' => false],
-            ['day' => 'Min', 'pct' => 96.4, 'today' => true],
-        ],
+        'slaTrend'        => $slaTrend,
     ];
 }
 
 /**
- * Transactional Checkout + Auto-Assign Nearest Online Courier (NO payment gateway / COD)
+ * Checkout (tanpa payment gateway/COD): hitung ongkir dari tabel tarif, kurangi stok,
+ * dan tugaskan otomatis kurir online terdekat — semua dalam satu transaksi.
  */
-function sendin_repo_create_order(PDO $pdo, array $input, ?array $sessionUser = null): array {
+function sendin_repo_create_order(PDO $pdo, array $input, array $user): array {
     $productId = (int)($input['productId'] ?? 0);
     $qty = max(1, (int)($input['qty'] ?? 1));
-    $buyerName = trim((string)($input['buyerName'] ?? '')) ?: 'Rina Wijaya';
-    $buyerPhone = trim((string)($input['buyerPhone'] ?? '')) ?: '0812-3456-7890';
+    $buyerName = trim((string)($input['buyerName'] ?? '')) ?: (string)$user['name'];
+    $buyerPhone = trim((string)($input['buyerPhone'] ?? '')) ?: (string)($user['phone'] ?? '');
     $address = trim((string)($input['address'] ?? ''));
     $note = trim((string)($input['note'] ?? ''));
-    $distanceKm = max(0.5, (float)($input['distanceKm'] ?? 4.2));
-    $destLat = (float)($input['destLat'] ?? -7.7595);
-    $destLng = (float)($input['destLng'] ?? 110.3765);
+    $destLat = (float)($input['destLat'] ?? 0);
+    $destLng = (float)($input['destLng'] ?? 0);
 
     if ($productId <= 0 || $address === '') {
         throw new InvalidArgumentException('Produk dan alamat tujuan pengantaran wajib diisi.');
     }
+    if (abs($destLat) > 90 || abs($destLng) > 180 || ($destLat === 0.0 && $destLng === 0.0)) {
+        // Koordinat tidak valid: pakai titik default area Sleman
+        $destLat = -7.7595;
+        $destLng = 110.3765;
+    }
 
     $pdo->beginTransaction();
     try {
-        // Lock product row to safely validate & decrement stock
         $pStmt = $pdo->prepare('SELECT * FROM products WHERE id = ? AND is_active = 1 FOR UPDATE');
         $pStmt->execute([$productId]);
         $product = $pStmt->fetch();
@@ -424,36 +502,27 @@ function sendin_repo_create_order(PDO $pdo, array $input, ?array $sessionUser = 
             throw new RuntimeException('Stok produk tidak mencukupi (tersisa ' . (int)$product['stock'] . ').');
         }
 
-        // Resolve buyer_id (use logged-in user if present, otherwise default Demo Pembeli)
-        $buyerId = (int)($sessionUser['id'] ?? 0);
-        if ($buyerId <= 0) {
-            $uStmt = $pdo->query("SELECT id FROM users WHERE role = 'pembeli' ORDER BY id ASC LIMIT 1");
-            $uRow = $uStmt->fetch();
-            $buyerId = $uRow ? (int)$uRow['id'] : 1;
-        }
+        $storeLat = (float)$product['store_lat'];
+        $storeLng = (float)$product['store_lng'];
 
-        // Calculate shipping fee strictly from tariff_rules in MariaDB
-        $tariff = sendin_repo_get_tariff($pdo);
+        // Jarak dihitung ulang di server dari koordinat gerai, bukan dipercaya dari browser
+        $distanceKm = sendin_distance_km($storeLat, $storeLng, $destLat, $destLng);
         $weightGrams = (int)$product['weight_grams'] * $qty;
-        $calc = sendin_calc_tariff($distanceKm, $weightGrams, $tariff);
-        $itemTotal = (int)$product['price'] * $qty;
-        $grandTotal = $itemTotal + $calc['total'];
+        $calc = sendin_calc_tariff($distanceKm, $weightGrams, sendin_repo_get_tariff($pdo));
+        $grandTotal = (int)$product['price'] * $qty + $calc['total'];
 
-        // Auto-assign nearest ONLINE courier (prioritize status='tersedia', then nearest Haversine/Euclidean to UMKM store)
         $cStmt = $pdo->prepare(
             "SELECT c.id, u.name, c.vehicle_name, c.plate_number,
-                    (6371 * ACOS(
-                      LEAST(1.0, COS(RADIANS(?)) * COS(RADIANS(c.lat)) * COS(RADIANS(c.lng) - RADIANS(?))
-                      + SIN(RADIANS(?)) * SIN(RADIANS(c.lat)))
-                    )) AS pickup_km
+                    (6371 * ACOS(LEAST(1.0,
+                        COS(RADIANS(?)) * COS(RADIANS(c.lat)) * COS(RADIANS(c.lng) - RADIANS(?))
+                        + SIN(RADIANS(?)) * SIN(RADIANS(c.lat))
+                    ))) AS pickup_km
              FROM couriers c
              INNER JOIN users u ON u.id = c.user_id
              WHERE c.is_online = 1 AND c.status <> 'nonaktif'
              ORDER BY (CASE WHEN c.status = 'tersedia' THEN 0 ELSE 1 END) ASC, pickup_km ASC
              LIMIT 1"
         );
-        $storeLat = (float)$product['store_lat'];
-        $storeLng = (float)$product['store_lng'];
         $cStmt->execute([$storeLat, $storeLng, $storeLat]);
         $courier = $cStmt->fetch();
 
@@ -466,41 +535,24 @@ function sendin_repo_create_order(PDO $pdo, array $input, ?array $sessionUser = 
         $etaMin = max(15, (int)round($distanceKm * 4 + 10));
         $etaText = sprintf('Hari ini, ± %d – %d menit', $etaMin, $etaMin + 10);
 
-        $insOrder = $pdo->prepare(
+        $ins = $pdo->prepare(
             'INSERT INTO orders (
                 resi_code, buyer_id, courier_id, product_id, qty, weight_grams, distance_km,
                 shipping_fee, total_amount, recipient_name, recipient_phone, delivery_address,
-                delivery_lat, delivery_lng, status, eta_text, pod_note
+                delivery_lat, delivery_lng, delivery_note, status, eta_text
              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $insOrder->execute([
-            $resiCode,
-            $buyerId,
-            $courierId,
-            $productId,
-            $qty,
-            $weightGrams,
-            $calc['distanceKm'],
-            $calc['total'],
-            $grandTotal,
-            $buyerName,
-            $buyerPhone,
-            $address,
-            $destLat,
-            $destLng,
-            'menunggu',
-            $etaText,
-            $note !== '' ? $note : null,
+        $ins->execute([
+            $resiCode, (int)$user['id'], $courierId, $productId, $qty, $weightGrams, $calc['distanceKm'],
+            $calc['total'], $grandTotal, $buyerName, $buyerPhone, $address,
+            $destLat, $destLng, $note !== '' ? $note : null, 'menunggu', $etaText,
         ]);
         $orderId = (int)$pdo->lastInsertId();
 
-        // Decrement product stock
-        $updStock = $pdo->prepare('UPDATE products SET stock = stock - ? WHERE id = ?');
-        $updStock->execute([$qty, $productId]);
+        $pdo->prepare('UPDATE products SET stock = stock - ? WHERE id = ?')->execute([$qty, $productId]);
 
-        // Write initial timeline rows
-        $insTl = $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)');
-        $insTl->execute([
+        $tl = $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)');
+        $tl->execute([
             $orderId,
             'Pesanan dibuat oleh pembeli',
             sprintf(
@@ -510,7 +562,7 @@ function sendin_repo_create_order(PDO $pdo, array $input, ?array $sessionUser = 
                 number_format($weightGrams / 1000, 1, ',', '.')
             ),
         ]);
-        $insTl->execute([
+        $tl->execute([
             $orderId,
             sprintf('Kurir terdekat (%s) ditugaskan otomatis', $courierName),
             sprintf('%s • Menuju gerai %s (jarak jemput %s km)', $courierVeh, $product['store_name'], $pickupKm),
@@ -518,43 +570,40 @@ function sendin_repo_create_order(PDO $pdo, array $input, ?array $sessionUser = 
 
         $pdo->commit();
 
-        $all = sendin_repo_get_orders($pdo);
-        foreach ($all as $ord) {
-            if ($ord['id'] === $orderId) {
-                return $ord;
-            }
-        }
-        return ['id' => $orderId, 'resi' => $resiCode, 'courierName' => $courierName];
+        $list = sendin_repo_get_orders($pdo, null, null, $orderId);
+        return $list[0] ?? ['id' => $orderId, 'resi' => $resiCode, 'courierName' => $courierName];
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
+        if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
 }
 
-/**
- * Buyer conditional address update — strictly allowed ONLY when status = 'menunggu'
- */
-function sendin_repo_update_address(PDO $pdo, string $resi, string $newAddress, string $newNote): bool {
+/** Ubah alamat: hanya pemilik pesanan dan hanya saat status 'menunggu'. */
+function sendin_repo_update_address(PDO $pdo, string $resi, string $newAddress, string $newNote, int $buyerId): bool {
     $newAddress = trim($newAddress);
     if ($resi === '' || $newAddress === '') return false;
 
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare("SELECT id FROM orders WHERE resi_code = ? AND status = 'menunggu' FOR UPDATE");
+        $stmt = $pdo->prepare('SELECT id, buyer_id, status FROM orders WHERE resi_code = ? FOR UPDATE');
         $stmt->execute([$resi]);
         $ord = $stmt->fetch();
         if (!$ord) {
+            throw new RuntimeException('Pesanan tidak ditemukan.');
+        }
+        if ((int)$ord['buyer_id'] !== $buyerId) {
+            throw new SendinForbiddenException('Pesanan ini bukan milik Anda.');
+        }
+        if ($ord['status'] !== 'menunggu') {
             $pdo->rollBack();
             return false;
         }
 
-        $upd = $pdo->prepare("UPDATE orders SET delivery_address = ?, pod_note = ? WHERE id = ? AND status = 'menunggu'");
-        $upd->execute([$newAddress, trim($newNote), (int)$ord['id']]);
-
-        $tl = $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)');
-        $tl->execute([(int)$ord['id'], 'Alamat pengantaran diperbarui pembeli', $newAddress]);
+        $newNote = trim($newNote);
+        $pdo->prepare('UPDATE orders SET delivery_address = ?, delivery_note = ? WHERE id = ?')
+            ->execute([$newAddress, $newNote !== '' ? $newNote : null, (int)$ord['id']]);
+        $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)')
+            ->execute([(int)$ord['id'], 'Alamat pengantaran diperbarui pembeli', $newAddress]);
 
         $pdo->commit();
         return true;
@@ -564,31 +613,30 @@ function sendin_repo_update_address(PDO $pdo, string $resi, string $newAddress, 
     }
 }
 
-/**
- * Buyer conditional cancel — strictly allowed ONLY when status = 'menunggu'
- */
-function sendin_repo_cancel_order(PDO $pdo, string $resi): bool {
+/** Batalkan pesanan: hanya pemilik pesanan dan hanya saat status 'menunggu'. Stok dikembalikan. */
+function sendin_repo_cancel_order(PDO $pdo, string $resi, int $buyerId): bool {
     if ($resi === '') return false;
 
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare("SELECT id, product_id, qty FROM orders WHERE resi_code = ? AND status = 'menunggu' FOR UPDATE");
+        $stmt = $pdo->prepare('SELECT id, buyer_id, product_id, qty, status FROM orders WHERE resi_code = ? FOR UPDATE');
         $stmt->execute([$resi]);
         $ord = $stmt->fetch();
         if (!$ord) {
+            throw new RuntimeException('Pesanan tidak ditemukan.');
+        }
+        if ((int)$ord['buyer_id'] !== $buyerId) {
+            throw new SendinForbiddenException('Pesanan ini bukan milik Anda.');
+        }
+        if ($ord['status'] !== 'menunggu') {
             $pdo->rollBack();
             return false;
         }
 
-        $upd = $pdo->prepare("UPDATE orders SET status = 'dibatalkan' WHERE id = ? AND status = 'menunggu'");
-        $upd->execute([(int)$ord['id']]);
-
-        // Restore product stock
-        $stock = $pdo->prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
-        $stock->execute([(int)$ord['qty'], (int)$ord['product_id']]);
-
-        $tl = $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)');
-        $tl->execute([(int)$ord['id'], 'Pesanan dibatalkan oleh pembeli', 'Dibatalkan sebelum kurir menjemput paket di gerai UMKM']);
+        $pdo->prepare("UPDATE orders SET status = 'dibatalkan' WHERE id = ?")->execute([(int)$ord['id']]);
+        $pdo->prepare('UPDATE products SET stock = stock + ? WHERE id = ?')->execute([(int)$ord['qty'], (int)$ord['product_id']]);
+        $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)')
+            ->execute([(int)$ord['id'], 'Pesanan dibatalkan oleh pembeli', 'Dibatalkan sebelum kurir menjemput paket di gerai UMKM']);
 
         $pdo->commit();
         return true;
@@ -598,17 +646,40 @@ function sendin_repo_cancel_order(PDO $pdo, string $resi): bool {
     }
 }
 
+/** Pastikan tugas (resi) memang milik kurir tersebut. */
+function sendin_repo_assert_courier_owns(PDO $pdo, string $resi, int $courierId): void {
+    $stmt = $pdo->prepare('SELECT courier_id FROM orders WHERE resi_code = ? LIMIT 1');
+    $stmt->execute([$resi]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        throw new RuntimeException('Pesanan dengan resi tersebut tidak ditemukan.');
+    }
+    if ($row['courier_id'] === null || (int)$row['courier_id'] !== $courierId) {
+        throw new SendinForbiddenException('Tugas pengantaran ini bukan milik Anda.');
+    }
+}
+
 /**
- * Courier status progression & Photo-Only Proof of Delivery
+ * Kurir mengubah status tugas miliknya: menunggu → dijemput → menuju_alamat → selesai (wajib foto).
  */
 function sendin_repo_update_order_status(
     PDO $pdo,
     string $resi,
     string $nextStatus,
+    int $courierId,
     ?string $podPhotoPath = null,
     ?string $podNote = null
 ): array {
     $dbStatus = sendin_status_to_db($nextStatus);
+    // Status asal yang boleh menuju status tujuan
+    $alur = [
+        'dijemput'      => ['menunggu'],
+        'menuju_alamat' => ['menunggu', 'dijemput'],
+        'selesai'       => ['dijemput', 'menuju_alamat'],
+    ];
+    if (!isset($alur[$dbStatus])) {
+        throw new InvalidArgumentException('Status tujuan tidak valid untuk kurir.');
+    }
 
     $pdo->beginTransaction();
     try {
@@ -625,74 +696,61 @@ function sendin_repo_update_order_status(
         if (!$ord) {
             throw new RuntimeException('Pesanan dengan resi tersebut tidak ditemukan.');
         }
+        if ($ord['courier_id'] === null || (int)$ord['courier_id'] !== $courierId) {
+            throw new SendinForbiddenException('Tugas pengantaran ini bukan milik Anda.');
+        }
+        if (!in_array($ord['status'], $alur[$dbStatus], true)) {
+            throw new InvalidArgumentException('Status pesanan saat ini (' . sendin_status_to_ui($ord['status']) . ') tidak bisa diubah ke langkah tersebut.');
+        }
 
         $orderId = (int)$ord['id'];
-        $courierId = $ord['courier_id'] !== null ? (int)$ord['courier_id'] : null;
         $courierName = $ord['courier_name'] ?? 'Kurir SendIn';
         $courierVeh = trim(($ord['vehicle_name'] ?? '') . ' ' . ($ord['plate_number'] ?? ''));
+        $tl = $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)');
 
         if ($dbStatus === 'selesai') {
             if (!$podPhotoPath) {
                 throw new InvalidArgumentException('Foto bukti terima wajib diunggah sebelum menyelesaikan pengiriman.');
             }
             $noteFinal = trim((string)$podNote) ?: 'Diterima langsung oleh penerima';
-            $upd = $pdo->prepare(
-                "UPDATE orders
-                 SET status = 'selesai', eta_text = 'Selesai tepat waktu',
-                     pod_photo_path = ?, pod_note = ?, pod_at = NOW()
-                 WHERE id = ?"
-            );
-            $upd->execute([$podPhotoPath, $noteFinal, $orderId]);
-
-            $tl = $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)');
+            // pod_note khusus catatan serah terima kurir; catatan lokasi pembeli ada di delivery_note
+            $pdo->prepare(
+                "UPDATE orders SET status = 'selesai', eta_text = 'Selesai tepat waktu',
+                        pod_photo_path = ?, pod_note = ?, pod_at = NOW() WHERE id = ?"
+            )->execute([$podPhotoPath, $noteFinal, $orderId]);
             $tl->execute([
                 $orderId,
                 'Pesanan tiba & foto bukti terima diunggah',
                 $noteFinal . ' • Foto tersimpan di server (Foto Saja, Tanpa TTD)',
             ]);
 
-            if ($courierId !== null) {
-                $remStmt = $pdo->prepare(
-                    "SELECT COUNT(*) FROM orders WHERE courier_id = ? AND status IN ('menunggu','dijemput','menuju_alamat')"
-                );
-                $remStmt->execute([$courierId]);
-                if ((int)$remStmt->fetchColumn() === 0) {
-                    $cUpd = $pdo->prepare("UPDATE couriers SET status = 'tersedia' WHERE id = ? AND is_online = 1");
-                    $cUpd->execute([$courierId]);
-                }
+            $rem = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE courier_id = ? AND status IN ('menunggu','dijemput','menuju_alamat')");
+            $rem->execute([$courierId]);
+            if ((int)$rem->fetchColumn() === 0) {
+                $pdo->prepare("UPDATE couriers SET status = 'tersedia' WHERE id = ? AND is_online = 1")->execute([$courierId]);
             }
         } else {
-            $upd = $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?');
-            $upd->execute([$dbStatus, $orderId]);
-
-            $tl = $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)');
+            $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute([$dbStatus, $orderId]);
             if ($dbStatus === 'dijemput') {
                 $tl->execute([
                     $orderId,
                     'Paket dijemput dari ' . $ord['store_name'],
                     $ord['store_address'] . ' • Berat terverifikasi ' . (int)$ord['weight_grams'] . 'g',
                 ]);
-            } elseif ($dbStatus === 'menuju_alamat') {
+            } else {
                 $tl->execute([
                     $orderId,
                     'Kurir ' . $courierName . ' sedang menuju alamat Anda',
                     $courierVeh . ' • Estimasi tiba ± 14 menit lagi',
                 ]);
             }
-
-            if ($courierId !== null && in_array($dbStatus, ['dijemput', 'menuju_alamat'], true)) {
-                $cUpd = $pdo->prepare("UPDATE couriers SET status = 'mengantar', is_online = 1 WHERE id = ?");
-                $cUpd->execute([$courierId]);
-            }
+            $pdo->prepare("UPDATE couriers SET status = 'mengantar', is_online = 1 WHERE id = ?")->execute([$courierId]);
         }
 
         $pdo->commit();
 
-        $all = sendin_repo_get_orders($pdo);
-        foreach ($all as $item) {
-            if ($item['id'] === $orderId) return $item;
-        }
-        return ['resi' => $resi, 'status' => sendin_status_to_ui($dbStatus)];
+        $list = sendin_repo_get_orders($pdo, null, null, $orderId);
+        return $list[0] ?? ['resi' => $resi, 'status' => sendin_status_to_ui($dbStatus)];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
@@ -717,8 +775,7 @@ function sendin_repo_toggle_courier_online(PDO $pdo, int $courierId): bool {
         }
     }
 
-    $upd = $pdo->prepare('UPDATE couriers SET is_online = ?, status = ? WHERE id = ?');
-    $upd->execute([$nextOnline, $nextStatus, $courierId]);
+    $pdo->prepare('UPDATE couriers SET is_online = ?, status = ? WHERE id = ?')->execute([$nextOnline, $nextStatus, $courierId]);
     return ($nextOnline === 1);
 }
 
@@ -729,11 +786,11 @@ function sendin_repo_save_tariff(PDO $pdo, int $baseFee, int $perKmFee, int $per
 
     $existing = $pdo->query('SELECT id FROM tariff_rules ORDER BY id ASC LIMIT 1')->fetch();
     if ($existing) {
-        $stmt = $pdo->prepare('UPDATE tariff_rules SET base_fee = ?, per_km_fee = ?, per_kg_fee = ? WHERE id = ?');
-        $stmt->execute([$baseFee, $perKmFee, $perKgFee, (int)$existing['id']]);
+        $pdo->prepare('UPDATE tariff_rules SET base_fee = ?, per_km_fee = ?, per_kg_fee = ? WHERE id = ?')
+            ->execute([$baseFee, $perKmFee, $perKgFee, (int)$existing['id']]);
     } else {
-        $stmt = $pdo->prepare('INSERT INTO tariff_rules (base_fee, per_km_fee, per_kg_fee) VALUES (?, ?, ?)');
-        $stmt->execute([$baseFee, $perKmFee, $perKgFee]);
+        $pdo->prepare('INSERT INTO tariff_rules (base_fee, per_km_fee, per_kg_fee) VALUES (?, ?, ?)')
+            ->execute([$baseFee, $perKmFee, $perKgFee]);
     }
     return sendin_repo_get_tariff($pdo);
 }
@@ -751,11 +808,12 @@ function sendin_repo_save_courier(PDO $pdo, array $data): array {
         throw new InvalidArgumentException('Nama kurir dan kendaraan wajib diisi.');
     }
 
-    // Split "Honda Beat • AB 1234 CD" into vehicle_name and plate_number
+    // "Honda Beat • AB 1234 CD" dipecah menjadi nama kendaraan dan plat nomor
     $parts = preg_split('/\s*[•|\-]\s*/u', $vehicleRaw, 2);
     $vehicleName = trim($parts[0] ?? $vehicleRaw);
-    $plateNumber = trim($parts[1] ?? 'AB ' . random_int(1000, 9999) . ' XY');
-    $capacityKg = max(5.0, (float)preg_replace('/[^0-9.]/', '', str_replace(',', '.', $capRaw)) ?: 20.0);
+    $plateNumber = trim($parts[1] ?? '') ?: 'AB ' . random_int(1000, 9999) . ' XY';
+    $capacityKg = (float)preg_replace('/[^0-9.]/', '', str_replace(',', '.', $capRaw));
+    $capacityKg = max(5.0, $capacityKg ?: 20.0);
 
     $pdo->beginTransaction();
     try {
@@ -765,27 +823,22 @@ function sendin_repo_save_courier(PDO $pdo, array $data): array {
             $row = $cStmt->fetch();
             if (!$row) throw new RuntimeException('Kurir tidak ditemukan.');
 
-            $uUpd = $pdo->prepare('UPDATE users SET name = ? WHERE id = ?');
-            $uUpd->execute([$name, (int)$row['user_id']]);
-
-            $cUpd = $pdo->prepare(
+            $pdo->prepare('UPDATE users SET name = ? WHERE id = ?')->execute([$name, (int)$row['user_id']]);
+            $pdo->prepare(
                 'UPDATE couriers SET vehicle_name = ?, plate_number = ?, capacity_kg = ?, area = ?, is_online = ?, status = ? WHERE id = ?'
-            );
-            $cUpd->execute([$vehicleName, $plateNumber, $capacityKg, $area, $isOnline, $statusDb, $id]);
+            )->execute([$vehicleName, $plateNumber, $capacityKg, $area, $isOnline, $statusDb, $id]);
         } else {
-            $slug = strtolower(preg_replace('/[^a-z0-9]+/i', '.', $name));
-            $email = trim($slug, '.') . '.' . random_int(100, 999) . '@sendin.id';
-            $hash = password_hash('demo123', PASSWORD_BCRYPT);
+            $slug = trim((string)preg_replace('/[^a-z0-9]+/i', '.', strtolower($name)), '.');
+            $email = ($slug !== '' ? $slug : 'kurir') . '.' . random_int(100, 999) . '@sendin.id';
 
-            $uIns = $pdo->prepare("INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, 'kurir')");
-            $uIns->execute([$name, $email, $hash, '0812-' . random_int(1000, 9999) . '-' . random_int(1000, 9999)]);
+            $pdo->prepare("INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, 'kurir')")
+                ->execute([$name, $email, password_hash('demo123', PASSWORD_BCRYPT), '0812-' . random_int(1000, 9999) . '-' . random_int(1000, 9999)]);
             $userId = (int)$pdo->lastInsertId();
 
-            $cIns = $pdo->prepare(
+            $pdo->prepare(
                 'INSERT INTO couriers (user_id, vehicle_name, plate_number, capacity_kg, area, lat, lng, is_online, status)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            );
-            $cIns->execute([$userId, $vehicleName, $plateNumber, $capacityKg, $area, -7.7720, 110.3760, $isOnline, $statusDb]);
+            )->execute([$userId, $vehicleName, $plateNumber, $capacityKg, $area, -7.7720, 110.3760, $isOnline, $statusDb]);
         }
         $pdo->commit();
     } catch (Throwable $e) {
@@ -805,16 +858,11 @@ function sendin_repo_cycle_courier_status(PDO $pdo, int $courierId): array {
     $cycle = ['tersedia', 'mengantar', 'nonaktif'];
     $idx = array_search($row['status'], $cycle, true);
     $nextDb = $cycle[($idx === false ? 0 : ($idx + 1) % count($cycle))];
-    $nextOnline = ($nextDb === 'nonaktif') ? 0 : 1;
 
-    $upd = $pdo->prepare('UPDATE couriers SET status = ?, is_online = ? WHERE id = ?');
-    $upd->execute([$nextDb, $nextOnline, $courierId]);
+    $pdo->prepare('UPDATE couriers SET status = ?, is_online = ? WHERE id = ?')
+        ->execute([$nextDb, $nextDb === 'nonaktif' ? 0 : 1, $courierId]);
 
-    return [
-        'id'     => $courierId,
-        'name'   => $row['name'],
-        'status' => sendin_courier_status_to_ui($nextDb),
-    ];
+    return ['id' => $courierId, 'name' => $row['name'], 'status' => sendin_courier_status_to_ui($nextDb)];
 }
 
 function sendin_repo_save_product(PDO $pdo, array $data): array {
@@ -824,7 +872,7 @@ function sendin_repo_save_product(PDO $pdo, array $data): array {
     $price = max(0, (int)($data['price'] ?? 0));
     $weight = max(50, (int)($data['weight_gram'] ?? $data['weight_grams'] ?? 250));
     $stock = max(0, (int)($data['stock'] ?? 10));
-    $image = basename(trim((string)($data['image'] ?? 'kopi-robusta.jpeg'))) ?: 'kopi-robusta.jpeg';
+    $image = basename(trim((string)($data['image'] ?? ''))) ?: 'kopi-robusta.jpeg';
     $desc = trim((string)($data['description'] ?? ''));
 
     if ($name === '' || $price <= 0) {
@@ -832,29 +880,16 @@ function sendin_repo_save_product(PDO $pdo, array $data): array {
     }
 
     if ($id) {
-        $stmt = $pdo->prepare(
-            'UPDATE products SET name = ?, category = ?, price = ?, weight_grams = ?, stock = ?, image_file = ?, description = ?
-             WHERE id = ?'
-        );
-        $stmt->execute([$name, $category, $price, $weight, $stock, $image, $desc, $id]);
+        $pdo->prepare(
+            'UPDATE products SET name = ?, category = ?, price = ?, weight_grams = ?, stock = ?, image_file = ?, description = ? WHERE id = ?'
+        )->execute([$name, $category, $price, $weight, $stock, $image, $desc, $id]);
     } else {
-        $stmt = $pdo->prepare(
+        $pdo->prepare(
             'INSERT INTO products (store_name, store_address, store_lat, store_lng, category, name, description, price, weight_grams, stock, rating, image_file, is_active)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
-        );
-        $stmt->execute([
-            'UMKM Mitra SendIn',
-            'Jl. Kaliurang Km 5, Sleman',
-            -7.7525,
-            110.3822,
-            $category,
-            $name,
-            $desc,
-            $price,
-            $weight,
-            $stock,
-            4.9,
-            $image,
+        )->execute([
+            'UMKM Mitra SendIn', 'Jl. Kaliurang Km 5, Sleman', -7.7525, 110.3822,
+            $category, $name, $desc, $price, $weight, $stock, 4.9, $image,
         ]);
     }
     return sendin_repo_get_products($pdo, false);
@@ -867,8 +902,7 @@ function sendin_repo_toggle_product(PDO $pdo, int $productId): array {
     if (!$row) throw new RuntimeException('Produk tidak ditemukan.');
 
     $next = ((int)$row['is_active'] === 1) ? 0 : 1;
-    $upd = $pdo->prepare('UPDATE products SET is_active = ? WHERE id = ?');
-    $upd->execute([$next, $productId]);
+    $pdo->prepare('UPDATE products SET is_active = ? WHERE id = ?')->execute([$next, $productId]);
 
     return ['id' => $productId, 'name' => $row['name'], 'active' => ($next === 1)];
 }
@@ -877,9 +911,8 @@ function sendin_repo_delete_product(PDO $pdo, int $productId): array {
     $chk = $pdo->prepare('SELECT COUNT(*) FROM orders WHERE product_id = ?');
     $chk->execute([$productId]);
     if ((int)$chk->fetchColumn() > 0) {
-        // Keep referential integrity for historical orders by archiving to Draft
-        $upd = $pdo->prepare('UPDATE products SET is_active = 0 WHERE id = ?');
-        $upd->execute([$productId]);
+        // Produk yang punya riwayat pesanan hanya di-Draft agar data resi tetap utuh
+        $pdo->prepare('UPDATE products SET is_active = 0 WHERE id = ?')->execute([$productId]);
         return [
             'archived' => true,
             'message'  => 'Produk memiliki riwayat pesanan, sehingga otomatis dinonaktifkan (Draft) agar data resi tetap utuh.',
@@ -887,8 +920,7 @@ function sendin_repo_delete_product(PDO $pdo, int $productId): array {
         ];
     }
 
-    $del = $pdo->prepare('DELETE FROM products WHERE id = ?');
-    $del->execute([$productId]);
+    $pdo->prepare('DELETE FROM products WHERE id = ?')->execute([$productId]);
     return [
         'archived' => false,
         'message'  => 'Produk berhasil dihapus dari database.',

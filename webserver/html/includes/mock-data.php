@@ -1,10 +1,12 @@
 <?php
 /**
- * SendIn — Shared Session, Helpers & Live MariaDB Bootstrap Loader
- * Loads live data from MariaDB via PDO (includes/sendin-repo.php) with safe fallback if DB is not imported yet.
+ * SendIn — Sesi, helper tampilan, dan loader data live dari MariaDB.
+ * (Nama file dipertahankan; isinya sudah data asli dari database, bukan mock.)
  */
 
 if (session_status() === PHP_SESSION_NONE) {
+    // Cookie sesi tidak bisa dibaca JS dan tidak ikut request lintas situs
+    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
     session_start();
 }
 
@@ -22,10 +24,36 @@ function sendin_current_user(): ?array {
     return $_SESSION['sendin_user'] ?? null;
 }
 
+/**
+ * Halaman khusus role tertentu: redirect ke login bila sesi belum ada atau role tidak cocok.
+ */
+function sendin_require_page_role(string|array $roles): array {
+    $user = sendin_current_user();
+    if (!$user || !in_array($user['role'] ?? '', (array)$roles, true)) {
+        $next = (string)($_SERVER['REQUEST_URI'] ?? '/');
+        header('Location: /login.php?next=' . rawurlencode($next));
+        exit;
+    }
+    return $user;
+}
+
+/**
+ * Tujuan redirect setelah login: hanya path lokal yang sesuai role, selain itu kosong.
+ */
+function sendin_safe_next(string $next, string $role): string {
+    if ($next === '' || !preg_match('#^/[A-Za-z0-9_\-./?=&%]*$#', $next) || str_starts_with($next, '//')) {
+        return '';
+    }
+    $isAdminPath = str_starts_with($next, '/admin/');
+    $isKurirPath = str_starts_with($next, '/kurir/');
+    if ($role === 'admin') return $isAdminPath ? $next : '';
+    if ($role === 'kurir') return $isKurirPath ? $next : '';
+    return ($isAdminPath || $isKurirPath) ? '' : $next;
+}
+
 function sendin_image_exists(?string $filename): bool {
     if (!$filename) return false;
-    $clean = basename($filename);
-    return is_file(__DIR__ . '/../assets/images/' . $clean);
+    return is_file(__DIR__ . '/../assets/images/' . basename($filename));
 }
 
 function sendin_render_logo(string $variant = 'light', string $height = '34px'): string {
@@ -46,36 +74,21 @@ try {
     $SENDIN_BOOTSTRAP = sendin_repo_bootstrap($pdo, sendin_current_user());
     $SENDIN_DB_CONNECTED = true;
 } catch (Throwable $e) {
+    // Detail error cukup masuk log server; halaman tetap tampil dengan data kosong
+    error_log('[SendIn] Gagal memuat data: ' . $e->getMessage());
     $SENDIN_DB_ERROR = $e->getMessage();
     $SENDIN_BOOTSTRAP = [
         'dbConnected'     => false,
-        'dbError'         => $SENDIN_DB_ERROR,
+        'dbError'         => 'Database belum siap. Pastikan sendin_web.sql sudah di-import.',
         'products'        => [],
         'orders'          => [],
         'couriers'        => [],
         'tariff'          => ['base' => 4300, 'baseKm' => 2, 'perKm' => 2000, 'perKg' => 1000],
-        'kpis'            => [
-            'totalOrders'    => 0,
-            'activeOrders'   => 0,
-            'doneOrders'     => 0,
-            'disputeOrders'  => 0,
-            'avgFee'         => 9500,
-            'onlineCouriers' => 0,
-            'totalCouriers'  => 0,
-            'onTimePct'      => 96.4,
-        ],
+        'kpis'            => sendin_repo_empty_kpis(),
         'courierOnline'   => true,
-        'activeCourierId' => 1,
+        'activeCourierId' => 0,
         'availableImages' => sendin_available_images(),
-        'slaTrend'        => [
-            ['day' => 'Sen', 'pct' => 95.2, 'today' => false],
-            ['day' => 'Sel', 'pct' => 96.0, 'today' => false],
-            ['day' => 'Rab', 'pct' => 95.8, 'today' => false],
-            ['day' => 'Kam', 'pct' => 97.1, 'today' => false],
-            ['day' => 'Jum', 'pct' => 96.5, 'today' => false],
-            ['day' => 'Sab', 'pct' => 96.8, 'today' => false],
-            ['day' => 'Min', 'pct' => 96.4, 'today' => true],
-        ],
+        'slaTrend'        => [],
     ];
 }
 

@@ -2,13 +2,15 @@
 $pageTitle = 'Unggah Foto Bukti Terima — Portal Kurir SendIn';
 $kurirNav = 'bukti';
 $compactHeader = true;
+// Tombol kembali membawa resi yang sedang dikerjakan
+$ruteQuery = isset($_GET['resi']) ? '?resi=' . rawurlencode((string)$_GET['resi']) : '';
 require_once __DIR__ . '/../includes/kurir-header.php';
 ?>
 
 <header class="kurir-header" style="padding:18px 24px;">
   <div class="container" style="padding-inline:0;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
     <div style="display:flex;align-items:center;gap:12px;">
-      <a href="/kurir/rute.php" aria-label="Kembali ke Peta Rute" style="display:inline-flex;color:#FFFFFF;">
+      <a href="/kurir/rute.php<?= sendin_h($ruteQuery) ?>" aria-label="Kembali ke Peta Rute" style="display:inline-flex;color:#FFFFFF;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       </a>
       <h1 class="h3" style="font-size:18px;">Unggah Foto Bukti Terima</h1>

@@ -34,20 +34,18 @@
   function productFallbackHtml(alt) {
     return `<div class="img-fallback" style="background:linear-gradient(145deg,#F5F6F8 0%,#E8ECEF 100%);">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="1.7" aria-hidden="true">
-          <path d="M12 3c1.2 1.6 1.8 2.8 1.8 3.8a1.8 1.8 0 1 1-3.6 0C10.2 5.8 10.8 4.6 12 3Z" fill="#B8E62E"/>
-          <rect x="7" y="10" width="10" height="11" rx="2.5" fill="#FFFFFF" stroke="#0F1115"/>
-          <path d="M10 14h4M10 17h4" stroke="#4D7C0F" stroke-linecap="round"/>
+          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" fill="#B8E62E"/>
+          <path d="m3.3 7 8.7 5 8.7-5M12 22V12" stroke="#4D7C0F"/>
         </svg>
         <span style="color:#4B5563;">${escapeHtml(alt)}</span>
       </div>`;
   }
 
   function productImageHtml(imgFile, alt) {
-    const cleanFile = Store.normalizeImageExt(imgFile);
-    if (!cleanFile || !Store.hasImage(cleanFile)) {
+    if (!imgFile || !Store.hasImage(imgFile)) {
       return productFallbackHtml(alt);
     }
-    const src = `/assets/images/${escapeHtml(cleanFile)}`;
+    const src = `/assets/images/${escapeHtml(imgFile)}`;
     return `<img src="${src}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
       <div class="img-fallback" style="display:none;">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="1.8"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
@@ -80,7 +78,7 @@
   // Update cart/active order count badges in navbar
   function syncOrderCounts() {
     const state = Store.load();
-    const activeCount = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan').length;
+    const activeCount = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal').length;
     document.querySelectorAll('[data-active-order-count]').forEach(el => {
       el.textContent = String(activeCount);
     });
@@ -94,7 +92,19 @@
     if (!grid) return;
 
     let activeCat = 'Semua';
-    let query = '';
+    // Kata kunci pencarian bisa datang dari navbar halaman lain (index.php?q=...)
+    const initialQ = new URLSearchParams(global.location.search).get('q') || '';
+    let query = initialQ.trim().toLowerCase();
+    if (initialQ) {
+      document.querySelectorAll('[data-catalog-search]').forEach(inp => { inp.value = initialQ; });
+    }
+    // Di beranda, enter pada kotak pencarian cukup memfilter tanpa reload
+    document.querySelectorAll('[data-search-form]').forEach(f => {
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        document.getElementById('kategori')?.scrollIntoView({ behavior: 'smooth' });
+      });
+    });
 
     function render() {
       const state = Store.load();
@@ -164,12 +174,26 @@
     if (!form) return;
 
     const productId = Number(form.dataset.productId);
-    const state = Store.load();
-    const product = state.products.find(p => Number(p.id) === productId) || state.products[0];
+    let product;
+    try { product = JSON.parse(form.dataset.product || '{}'); } catch (e) { product = {}; }
+    product.id = product.id || productId;
+    const maxQty = Math.max(1, Number(product.stock) || 1);
+    const storeCoords = Array.isArray(product.coords) ? product.coords : [-7.7926, 110.3658];
 
     let qty = 1;
-    let distanceKm = 4.2;
-    let destCoords = [-7.7595, 110.3765];
+
+    // Jarak tiap area tujuan dihitung dari koordinat gerai produk ini, bukan angka tetap
+    const areaSelect = document.getElementById('dest-area-select');
+    if (areaSelect && global.SendInMap) {
+      Array.from(areaSelect.options).forEach(opt => {
+        const km = global.SendInMap.calcDistanceKm(storeCoords, [Number(opt.dataset.lat), Number(opt.dataset.lng)]);
+        opt.dataset.km = String(km);
+        opt.textContent = opt.textContent.replace(/\s*\([\d.,]+ km\)\s*$/, '') + ` (${String(km).replace('.', ',')} km)`;
+      });
+    }
+    const firstOpt = areaSelect ? areaSelect.selectedOptions[0] : null;
+    let distanceKm = firstOpt ? Number(firstOpt.dataset.km) || 4.2 : 4.2;
+    let destCoords = firstOpt ? [Number(firstOpt.dataset.lat), Number(firstOpt.dataset.lng)] : [-7.7595, 110.3765];
 
     const qtyEl = document.getElementById('qty-value');
     const distEl = document.getElementById('calc-distance');
@@ -194,6 +218,11 @@
       if (qty > 1) { qty--; recalc(); }
     });
     document.getElementById('qty-plus')?.addEventListener('click', () => {
+      // Jumlah beli tidak boleh melebihi stok
+      if (qty >= maxQty) {
+        showToast(`Stok tersedia hanya ${maxQty} item.`);
+        return;
+      }
       qty++; recalc();
     });
 
@@ -257,6 +286,13 @@
           global.location.href = `/lacak.php?resi=${encodeURIComponent(ord.resi)}`;
         }, 400);
       } catch (err) {
+        if (err.status === 401) {
+          showToast('Silakan masuk sebagai Pembeli terlebih dahulu.');
+          setTimeout(() => {
+            global.location.href = '/login.php?next=' + encodeURIComponent(global.location.pathname + global.location.search);
+          }, 900);
+          return;
+        }
         showToast(err.message || 'Gagal membuat pesanan.');
         if (desktopBtn) desktopBtn.disabled = false;
         if (mobileBtn) mobileBtn.disabled = false;
@@ -463,6 +499,8 @@
       document.getElementById('track-courier-info').textContent = `Kurir: ${ord.courierName} • ${ord.courierVehicle}`;
       document.getElementById('track-route-info').textContent = `${ord.storeName} → ${ord.destAddress} • Ongkir ${Store.formatRp(ord.shippingFee)}`;
       document.getElementById('track-resi-value').textContent = ord.resi;
+      const courierLink = document.getElementById('track-courier-link');
+      if (courierLink) courierLink.href = `/kurir/rute.php?resi=${encodeURIComponent(ord.resi)}`;
 
       // Timeline
       const tl = document.getElementById('track-timeline');
@@ -661,7 +699,7 @@
     document.getElementById('rute-weight').textContent = `Berat: ${Store.formatKg(ord.weightGram)}`;
     document.getElementById('rute-fee').textContent = `Ongkir: ${Store.formatRp(ord.shippingFee)}`;
     document.getElementById('rute-dist').textContent = `Jarak: ${Store.formatKm(ord.distanceKm)}`;
-    document.getElementById('rute-eta-pill').textContent = `${Store.formatKm(ord.distanceKm)} • Estimasi ${Math.max(8, Math.round(ord.distanceKm * 3.3))} Menit (OSRM)`;
+    document.getElementById('rute-eta-pill').textContent = `${Store.formatKm(ord.distanceKm)} • Estimasi ${Math.max(8, Math.round(ord.distanceKm * 3.3))} Menit (OpenStreetMap)`;
 
     const ctaBtn = document.getElementById('rute-primary-cta');
     const statusBanner = document.getElementById('rute-status-banner');
@@ -850,12 +888,28 @@
       const kpis = state.kpis || {};
       const activeOrders = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal');
       const onlineCouriers = state.couriers.filter(c => c.status !== 'Nonaktif');
-      const avgFee = kpis.avgFee || (state.orders.length
-        ? Math.round(state.orders.reduce((s, o) => s + Number(o.shippingFee), 0) / state.orders.length)
-        : 9500);
+      const avgFee = Number(kpis.avgFee || 0);
 
+      // Pil target: hijau bila memenuhi SLA, gelap bila belum ada data / di bawah target
+      const setPill = (el, text, ok) => {
+        if (!el) return;
+        el.textContent = text;
+        el.classList.remove('kpi-pill--lime', 'kpi-pill--soft', 'kpi-pill--dark');
+        el.classList.add(ok ? el.dataset.okClass : 'kpi-pill--dark');
+      };
+      const onTime = kpis.onTimePct;
       const kpiOnTime = document.getElementById('kpi-ontime-pct');
-      if (kpiOnTime && kpis.onTimePct) kpiOnTime.textContent = `${Number(kpis.onTimePct).toFixed(1).replace('.', ',')}%`;
+      if (kpiOnTime) kpiOnTime.textContent = onTime === null || onTime === undefined ? '—' : `${Number(onTime).toFixed(1).replace('.', ',')}%`;
+      setPill(
+        document.getElementById('kpi-ontime-pill'),
+        onTime === null || onTime === undefined ? 'Belum ada pengiriman selesai' : (onTime >= 95 ? 'Target ≥95% ✓' : 'Di bawah target 95%'),
+        onTime !== null && onTime !== undefined && onTime >= 95
+      );
+      setPill(
+        document.getElementById('kpi-fee-pill'),
+        avgFee === 0 ? 'Belum ada data' : (avgFee <= 10200 ? 'Target ≤Rp10.200 ✓' : 'Di atas target Rp10.200'),
+        avgFee > 0 && avgFee <= 10200
+      );
       const kpiTotal = document.getElementById('kpi-total-orders');
       if (kpiTotal) kpiTotal.textContent = `${state.orders.length} total pesanan tercatat`;
       const kpiFee = document.getElementById('kpi-avg-fee');

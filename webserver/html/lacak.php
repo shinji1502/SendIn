@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/includes/mock-data.php';
+sendin_require_page_role('pembeli'); // pelacakan hanya untuk pembeli yang sudah login
 $pageTitle = 'Pelacakan Kiriman Real-Time — SendIn';
 $activeNav = 'lacak';
 $bodyClass = 'bg-surface has-bottom-nav';
@@ -15,7 +17,7 @@ require_once __DIR__ . '/includes/header.php';
         </a>
         <h1 class="h3 text-accent" id="track-status-heading">Sedang Menuju Alamat Anda</h1>
       </div>
-      <a href="/kurir/rute.php" class="text-secondary" style="font-size:12px;font-weight:600;" title="Simulasi aksi kurir">Buka Portal Kurir ↗</a>
+      <a href="/kurir/rute.php" id="track-courier-link" class="text-secondary" style="font-size:12px;font-weight:600;" title="Simulasi aksi kurir">Buka Portal Kurir ↗</a>
     </div>
 
     <!-- Estimasi Tiba Card + 3-Step Horizontal Stepper -->

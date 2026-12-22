@@ -39,7 +39,7 @@ require_once __DIR__ . '/../includes/kurir-header.php';
 
     <div class="section-header" style="margin-bottom:16px;">
       <h2 class="h2">Tugas Auto-Assigned (Urutan Rute Terdekat)</h2>
-      <span class="text-accent" style="font-size:12px;font-weight:700;">Diurutkan otomatis (OSRM)</span>
+      <span class="text-accent" style="font-size:12px;font-weight:700;">Diurutkan otomatis (estimasi rute)</span>
     </div>
 
     <div id="kurir-tasks-grid" class="kurir-tasks-grid" aria-live="polite"></div>

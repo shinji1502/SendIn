@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/mock-data.php';
+sendin_require_page_role('admin'); // hanya akun admin yang boleh membuka portal ini
 
 $pageTitle = $pageTitle ?? 'Portal Admin UMKM — SendIn';
 $adminNav = $adminNav ?? 'sla';
