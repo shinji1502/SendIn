@@ -3,5 +3,5 @@
   Require all denied
 </FilesMatch>
 
-DirectoryIndex index.php index.html
+DirectoryIndex index.html
 Options -Indexes

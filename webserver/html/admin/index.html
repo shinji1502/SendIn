@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard SLA &amp; Ringkasan Operasional — Admin SendIn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body class="bg-surface" style="visibility:hidden;" data-layout="admin" data-active-nav="sla" data-require-role="admin">
+<div id="app-admin-topbar"></div>
+
+<div class="admin-shell">
+  <aside id="app-admin-sidebar" class="admin-sidebar" aria-label="Menu Portal Admin"></aside>
+
+  <main class="admin-main">
+    <div class="admin-page-head">
+      <div>
+        <h1 class="h1">Dashboard SLA &amp; Ringkasan Operasional</h1>
+        <p class="text-secondary" style="margin-top:4px;">Pemantauan ketepatan waktu, ongkir otomatis, dan armada kurir aktif area DIY.</p>
+      </div>
+      <a href="/admin/produk.html" class="btn btn-primary">+ Tambah Produk UMKM</a>
+    </div>
+
+    <!-- 4 Bento KPI Cards (agregasi langsung dari MariaDB) -->
+    <section class="bento-kpi-grid" aria-label="Ringkasan KPI SLA">
+      <article class="kpi-card">
+        <span class="text-secondary" style="font-size:13px;">Ketepatan Waktu (On-Time)</span>
+        <div class="kpi-card__val" id="kpi-ontime-pct">—</div>
+        <span class="kpi-pill kpi-pill--dark" id="kpi-ontime-pill" data-ok-class="kpi-pill--lime">Memuat...</span>
+        <span class="text-secondary" style="font-size:12px;" id="kpi-total-orders">0 total pesanan tercatat</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="text-secondary" style="font-size:13px;">Rata-rata Ongkir</span>
+        <div class="kpi-card__val" id="kpi-avg-fee">Rp0</div>
+        <span class="kpi-pill kpi-pill--dark" id="kpi-fee-pill" data-ok-class="kpi-pill--soft">Memuat...</span>
+        <span class="text-secondary" style="font-size:12px;">Dihitung langsung dari MariaDB</span>
+      </article>
+
+      <article class="kpi-card kpi-card--dark">
+        <span style="font-size:13px;color:var(--color-text-muted);">Kiriman Aktif</span>
+        <div class="kpi-card__val text-lime" id="kpi-active-count">0 Paket</div>
+        <span class="kpi-pill kpi-pill--dark" id="kpi-online-couriers">0 Kurir Online</span>
+        <span style="font-size:12px;color:var(--color-text-muted);">Auto-assign kurir aktif</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="text-secondary" style="font-size:13px;">Sengketa / Gagal</span>
+        <div class="kpi-card__val" id="kpi-dispute-count">0 Kasus</div>
+        <span class="kpi-pill kpi-pill--emerald">Selesai &lt;1 hari</span>
+        <span class="text-secondary" style="font-size:12px;">Audit bukti foto 100%</span>
+      </article>
+    </section>
+
+    <!-- Tren SLA 7 Hari & Status Kurir Aktif -->
+    <div class="admin-mid-grid">
+      <section class="card" style="display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 class="h3">Tren Ketepatan Waktu SLA (7 Hari)</h2>
+          <span id="admin-sla-range" class="text-secondary" style="font-size:12px;font-weight:600;">7 hari terakhir</span>
+        </div>
+
+        <div id="admin-sla-chart" class="sla-chart" role="img" aria-label="Grafik batang ketepatan waktu SLA 7 hari terakhir"></div>
+      </section>
+
+      <section class="card" style="display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 class="h3">Status Kurir Aktif</h2>
+          <a href="/admin/kurir-tarif.html" class="text-accent" style="font-size:12px;font-weight:700;">Kelola →</a>
+        </div>
+        <div id="admin-active-couriers" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+    </div>
+
+    <!-- Tabel Pengiriman Terbaru -->
+    <section class="card" style="display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <h2 class="h3">Pengiriman Terbaru</h2>
+        <a href="/admin/pantau.html" class="text-accent" style="font-size:12px;font-weight:700;">Lihat Semua di Pantau Pengiriman →</a>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>No. Resi</th>
+              <th>Produk &amp; UMKM</th>
+              <th>Kurir (Auto)</th>
+              <th>Ongkir</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="admin-recent-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="app-admin-bottomnav"></div>
+
+<script src="/assets/js/store.js"></script>
+<script src="/assets/js/layout.js"></script>
+<script src="/assets/js/app.js"></script>
+</body>
+</html>

@@ -1,17 +1,20 @@
 <?php
 /**
- * SendIn — API JSON & upload foto bukti (api.php)
- * Semua aksi mutasi wajib login dengan role yang sesuai; selain itu ditolak 401/403.
+ * SendIn — Backend API JSON & Upload Foto Bukti (api.php)
+ * Satu-satunya pintu komunikasi antara halaman .html murni dan MariaDB (PDO).
+ * Seluruh aksi mutasi wajib login dengan role yang sesuai; selain itu ditolak 401/403.
  */
 
 declare(strict_types=1);
 
 if (session_status() === PHP_SESSION_NONE) {
+    // Cookie sesi tidak bisa dibaca JS dan aman dari pengiriman lintas situs
     session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
     session_start();
 }
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
 
 require_once __DIR__ . '/includes/sendin-repo.php';
 
@@ -21,7 +24,7 @@ function sendin_json(array $payload, int $statusCode = 200): never {
     exit;
 }
 
-/** 401 bila belum login, 403 bila role tidak sesuai. Mengembalikan data akun yang login. */
+/** 401 bila belum login, 403 bila role tidak sesuai. Mengembalikan data akun aktif. */
 function sendin_auth(?array $user, string $role): array {
     if (!$user) {
         sendin_json(['ok' => false, 'error' => 'Silakan masuk terlebih dahulu.'], 401);
@@ -32,9 +35,63 @@ function sendin_auth(?array $user, string $role): array {
     return $user;
 }
 
-// Peta aksi → role yang diizinkan ('publik' = tanpa login)
+/** Tujuan redirect default halaman .html sesuai role pengguna. */
+function sendin_role_redirect_html(string $role): string {
+    return match ($role) {
+        'kurir' => '/kurir/index.html',
+        'admin' => '/admin/index.html',
+        default => '/index.html',
+    };
+}
+
+/** Validasi parameter next agar hanya menuju path lokal .html yang cocok dengan role. */
+function sendin_safe_next_html(string $next, string $role): string {
+    if ($next === '' || !preg_match('#^/[A-Za-z0-9_\-./?=&%]*$#', $next) || str_starts_with($next, '//')) {
+        return '';
+    }
+    $isAdminPath = str_starts_with($next, '/admin/');
+    $isKurirPath = str_starts_with($next, '/kurir/');
+    if ($role === 'admin') return $isAdminPath ? $next : '';
+    if ($role === 'kurir') return $isKurirPath ? $next : '';
+    return ($isAdminPath || $isKurirPath) ? '' : $next;
+}
+
+/** Simpan sesi login yang tervalidasi dari MariaDB dan kembalikan ringkasan user + redirect. */
+function sendin_set_user_session(PDO $pdo, array $userRow, string $next = ''): array {
+    $courierId = null;
+    if ($userRow['role'] === 'kurir') {
+        $cStmt = $pdo->prepare('SELECT id FROM couriers WHERE user_id = ? LIMIT 1');
+        $cStmt->execute([(int)$userRow['id']]);
+        $cRow = $cStmt->fetch();
+        $courierId = $cRow ? (int)$cRow['id'] : 1;
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_regenerate_id(true);
+    }
+
+    $sessionData = [
+        'id'         => (int)$userRow['id'],
+        'name'       => $userRow['name'],
+        'email'      => $userRow['email'],
+        'phone'      => (string)($userRow['phone'] ?? ''),
+        'role'       => $userRow['role'],
+        'courier_id' => $courierId,
+    ];
+    $_SESSION['sendin_user'] = $sessionData;
+
+    $redirect = sendin_safe_next_html($next, $userRow['role']) ?: sendin_role_redirect_html($userRow['role']);
+    return ['user' => $sessionData, 'redirect' => $redirect];
+}
+
+// Peta aksi → role yang diizinkan ('publik' = boleh tanpa login)
 const SENDIN_AKSI_ROLE = [
+    'me'                    => 'publik',
     'bootstrap'             => 'publik',
+    'login'                 => 'publik',
+    'register'              => 'publik',
+    'demo_login'            => 'publik',
+    'logout'                => 'publik',
     'create_order'          => 'pembeli',
     'update_address'        => 'pembeli',
     'cancel_order'          => 'pembeli',
@@ -49,6 +106,8 @@ const SENDIN_AKSI_ROLE = [
     'delete_product'        => 'admin',
 ];
 
+const SENDIN_GET_ACTIONS = ['me', 'bootstrap'];
+
 $action = (string)($_GET['action'] ?? $_POST['action'] ?? '');
 $rawBody = file_get_contents('php://input');
 $jsonBody = ($rawBody !== false && trim($rawBody) !== '') ? json_decode($rawBody, true) : null;
@@ -60,12 +119,32 @@ if ($action === '' && isset($data['action'])) {
 if (!isset(SENDIN_AKSI_ROLE[$action])) {
     sendin_json(['ok' => false, 'error' => 'Aksi API tidak dikenali.'], 400);
 }
-if ($action !== 'bootstrap' && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+if (!in_array($action, SENDIN_GET_ACTIONS, true) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     header('Allow: POST');
     sendin_json(['ok' => false, 'error' => 'Aksi ini hanya menerima metode POST.'], 405);
 }
 
 $sessionUser = $_SESSION['sendin_user'] ?? null;
+
+// Endpoint sesi ringan: tidak memerlukan koneksi database
+if ($action === 'me') {
+    sendin_json([
+        'ok'            => true,
+        'authenticated' => $sessionUser !== null,
+        'user'          => $sessionUser,
+    ]);
+}
+
+if ($action === 'logout') {
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+    }
+    session_destroy();
+    sendin_json(['ok' => true, 'redirect' => '/login.html']);
+}
+
 $requiredRole = SENDIN_AKSI_ROLE[$action];
 $user = $requiredRole === 'publik' ? $sessionUser : sendin_auth($sessionUser, $requiredRole);
 
@@ -79,7 +158,82 @@ try {
 try {
     switch ($action) {
         case 'bootstrap':
-            sendin_json(['ok' => true, 'state' => sendin_repo_bootstrap($pdo, $user)]);
+            sendin_json([
+                'ok'    => true,
+                'user'  => $user,
+                'state' => sendin_repo_bootstrap($pdo, $user),
+            ]);
+
+        case 'login':
+            $email = strtolower(trim((string)($data['email'] ?? '')));
+            $password = (string)($data['password'] ?? '');
+            $next = (string)($data['next'] ?? '');
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+                sendin_json(['ok' => false, 'error' => 'Email dan kata sandi wajib diisi dengan benar.'], 400);
+            }
+            $stmt = $pdo->prepare('SELECT id, name, email, phone, role, password_hash FROM users WHERE email = ? LIMIT 1');
+            $stmt->execute([$email]);
+            $userRow = $stmt->fetch();
+            if (!$userRow || !password_verify($password, (string)$userRow['password_hash'])) {
+                sendin_json(['ok' => false, 'error' => 'Email atau kata sandi tidak cocok. Untuk akun demo, gunakan kata sandi: demo123'], 401);
+            }
+            $res = sendin_set_user_session($pdo, $userRow, $next);
+            sendin_json(['ok' => true, 'user' => $res['user'], 'redirect' => $res['redirect']]);
+
+        case 'register':
+            $nama = trim((string)($data['nama'] ?? $data['name'] ?? ''));
+            $phone = trim((string)($data['phone'] ?? '')) ?: '0812-0000-0000';
+            $email = strtolower(trim((string)($data['email'] ?? '')));
+            $password = (string)($data['password'] ?? '');
+            $next = (string)($data['next'] ?? '');
+
+            if ($nama === '') {
+                sendin_json(['ok' => false, 'error' => 'Nama lengkap wajib diisi untuk mendaftar.'], 400);
+            }
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                sendin_json(['ok' => false, 'error' => 'Format alamat email tidak valid.'], 400);
+            }
+            if (strlen($password) < 4) {
+                sendin_json(['ok' => false, 'error' => 'Kata sandi minimal 4 karakter.'], 400);
+            }
+
+            $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
+            $chk->execute([$email]);
+            if ($chk->fetch()) {
+                sendin_json(['ok' => false, 'error' => 'Email sudah terdaftar. Silakan masuk menggunakan akun Anda.'], 409);
+            }
+
+            $hash = password_hash($password, PASSWORD_BCRYPT);
+            $ins = $pdo->prepare("INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, 'pembeli')");
+            $ins->execute([$nama, $email, $hash, $phone]);
+            $res = sendin_set_user_session($pdo, [
+                'id'    => (int)$pdo->lastInsertId(),
+                'name'  => $nama,
+                'email' => $email,
+                'phone' => $phone,
+                'role'  => 'pembeli',
+            ], $next);
+            sendin_json(['ok' => true, 'user' => $res['user'], 'redirect' => $res['redirect']], 201);
+
+        case 'demo_login':
+            $role = strtolower(trim((string)($data['role'] ?? '')));
+            $next = (string)($data['next'] ?? '');
+            $demoEmailMap = [
+                'pembeli' => 'rina.wijaya@email.com',
+                'kurir'   => 'budi.kurir@sendin.id',
+                'admin'   => 'admin@sendin.id',
+            ];
+            if (!isset($demoEmailMap[$role])) {
+                sendin_json(['ok' => false, 'error' => 'Peran demo tidak valid.'], 400);
+            }
+            $stmt = $pdo->prepare('SELECT id, name, email, phone, role FROM users WHERE email = ? LIMIT 1');
+            $stmt->execute([$demoEmailMap[$role]]);
+            $demoUser = $stmt->fetch();
+            if (!$demoUser) {
+                sendin_json(['ok' => false, 'error' => 'Akun demo belum tersedia di database. Pastikan sendin_web.sql sudah di-import.'], 404);
+            }
+            $res = sendin_set_user_session($pdo, $demoUser, $next);
+            sendin_json(['ok' => true, 'user' => $res['user'], 'redirect' => $res['redirect']]);
 
         case 'create_order':
             $order = sendin_repo_create_order($pdo, $data, $user);
@@ -131,7 +285,7 @@ try {
             if ($resi === '') {
                 sendin_json(['ok' => false, 'error' => 'Nomor resi tidak valid.'], 400);
             }
-            // Cek kepemilikan tugas dulu sebelum file apa pun disimpan
+            // Cek kepemilikan tugas dulu sebelum file apa pun disimpan ke disk
             sendin_repo_assert_courier_owns($pdo, $resi, $courierId);
 
             if (!isset($_FILES['pod_photo']) || !is_array($_FILES['pod_photo'])) {
@@ -145,7 +299,7 @@ try {
                 sendin_json(['ok' => false, 'error' => 'Ukuran foto harus antara 1 KB hingga maksimal 5 MB.'], 400);
             }
 
-            // Tipe file dibaca dari isinya, bukan dari ekstensi kiriman browser
+            // Validasi MIME asli berkas, bukan ekstensi kiriman browser
             $mime = (new finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);
             $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
             if (!isset($allowed[$mime])) {
@@ -213,11 +367,10 @@ try {
 } catch (SendinForbiddenException $e) {
     sendin_json(['ok' => false, 'error' => $e->getMessage()], 403);
 } catch (PDOException $e) {
-    // PDOException turunan RuntimeException, jadi ditangkap lebih dulu agar detail SQL tidak bocor
+    // PDOException ditangkap sebelum RuntimeException agar detail SQL tidak bocor ke klien
     error_log('[SendIn] Error database: ' . $e->getMessage());
     sendin_json(['ok' => false, 'error' => 'Terjadi kesalahan pada database.'], 500);
 } catch (InvalidArgumentException | RuntimeException $e) {
-    // Error aturan bisnis (stok habis, data tidak ditemukan, dll.)
     sendin_json(['ok' => false, 'error' => $e->getMessage()], 400);
 } catch (Throwable $e) {
     error_log('[SendIn] API error: ' . $e->getMessage());

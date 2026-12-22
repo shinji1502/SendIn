@@ -1,88 +1,48 @@
-<?php
-require_once __DIR__ . '/includes/mock-data.php';
-
-$reqId = isset($_GET['id']) ? (int)$_GET['id'] : 2;
-$product = null;
-if ($SENDIN_DB_CONNECTED) {
-    try {
-        $product = sendin_repo_get_product(getDB(), $reqId);
-    } catch (Throwable $e) {
-        $product = null;
-    }
-}
-if (!$product) {
-    foreach ($SENDIN_MOCK_PRODUCTS as $p) {
-        if ((int)$p['id'] === $reqId) {
-            $product = $p;
-            break;
-        }
-    }
-}
-if (!$product) {
-    $product = $SENDIN_MOCK_PRODUCTS[0] ?? [
-        'id' => 2, 'name' => 'Sepatu Batik Lokal', 'category' => 'Fashion',
-        'store' => 'Andi Footwear', 'store_address' => 'Jl. Malioboro 40, Yogyakarta',
-        'coords' => [-7.7926, 110.3658], 'price' => 249000, 'weight_gram' => 800,
-        'stock' => 12, 'rating' => 4.8, 'sold' => 94, 'active' => true,
-        'image' => 'sepatu-batik.jpeg', 'description' => 'Sepatu kanvas motif batik buatan pengrajin lokal Yogyakarta.'
-    ];
-}
-$loggedUser = sendin_current_user();
-$defaultBuyerName = $loggedUser['name'] ?? 'Rina Wijaya';
-$defaultBuyerPhone = ($loggedUser['phone'] ?? '') !== '' ? $loggedUser['phone'] : '0812-3456-7890';
-
-$pageTitle = $product['name'] . ' — Checkout Otomatis SendIn';
-$activeNav = 'beranda';
-$bodyClass = 'has-sticky-cta';
-$includeLeaflet = true;
-$hideBottomNav = true;
-require_once __DIR__ . '/includes/header.php';
-?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detail Produk &amp; Checkout Otomatis — SendIn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body class="has-sticky-cta" data-layout="buyer" data-active-nav="beranda" data-hide-bottom-nav="true">
+<div id="app-header"></div>
 
 <main class="section" style="padding-top:28px;">
   <div class="container">
     <nav class="breadcrumb" aria-label="Breadcrumb">
-      <a href="/index.php">Beranda</a> / <a href="/index.php#katalog"><?= sendin_h($product['category']) ?> UMKM</a> / <strong><?= sendin_h($product['name']) ?></strong>
+      <a href="/index.html">Beranda</a> / <a href="/index.html#katalog" id="prod-bc-cat">UMKM</a> / <strong id="prod-bc-name">Memuat produk...</strong>
     </nav>
 
     <div class="checkout-grid">
-      <!-- Left: Product Gallery & Store Info -->
+      <!-- Kiri: Galeri & Informasi Produk -->
       <div>
         <div class="product-gallery">
-          <?php if (sendin_image_exists($product['image'])): ?>
-          <img src="/assets/images/<?= sendin_h($product['image']) ?>" alt="<?= sendin_h($product['name']) ?>" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-          <div class="img-fallback" style="display:none;">
-            <strong style="font-size:14px;color:var(--color-text-primary);"><?= sendin_h($product['name']) ?></strong>
-            <span><?= sendin_h($product['store']) ?> • <?= sendin_h($product['category']) ?></span>
-          </div>
-          <?php else: ?>
-          <div class="img-fallback" style="background:linear-gradient(145deg,#F5F6F8 0%,#E8ECEF 100%);">
-            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="1.6" aria-hidden="true">
-              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" fill="#B8E62E"/>
-              <path d="m3.3 7 8.7 5 8.7-5M12 22V12" stroke="#4D7C0F"/>
-            </svg>
-            <strong style="font-size:15px;color:var(--color-text-primary);margin-top:4px;"><?= sendin_h($product['name']) ?></strong>
-            <span style="font-size:12px;color:var(--color-text-secondary);"><?= sendin_h($product['store']) ?> • <?= sendin_h($product['category']) ?></span>
-          </div>
-          <?php endif; ?>
+          <div id="prod-gallery-img" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
           <div style="position:absolute;top:16px;left:16px;z-index:2;">
-            <span class="pill-weight" style="padding:6px 12px;font-size:12px;">Berat Paket: <?= (int)$product['weight_gram'] ?>g (<?= number_format($product['weight_gram'] / 1000, 1, ',', '.') ?> kg)</span>
+            <span class="pill-weight" id="prod-weight-pill" style="padding:6px 12px;font-size:12px;">Berat Paket: —</span>
           </div>
         </div>
 
         <div class="card-surface" style="display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span class="text-accent" style="font-weight:700;font-size:13px;">🏪 <?= sendin_h($product['store']) ?> • <?= sendin_h($product['store_address']) ?></span>
-            <span style="font-weight:600;font-size:13px;"><span style="color:#F59E0B;">★</span> <?= sendin_h((string)$product['rating']) ?> (<?= (int)$product['sold'] ?> terjual)</span>
+            <span class="text-accent" id="prod-store-info" style="font-weight:700;font-size:13px;">🏪 —</span>
+            <span id="prod-rating-info" style="font-weight:600;font-size:13px;">★ —</span>
           </div>
 
-          <h1 class="h1"><?= sendin_h($product['name']) ?></h1>
-          <p class="text-secondary"><?= sendin_h($product['description']) ?></p>
+          <h1 class="h1" id="prod-title">Memuat produk...</h1>
+          <p class="text-secondary" id="prod-desc"></p>
 
           <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:8px;">
             <div>
-              <div class="text-secondary" style="font-size:12px;">Harga Satuan • Stok <?= (int)$product['stock'] ?></div>
-              <div style="font-family:var(--font-display);font-size:30px;font-weight:800;"><?= sendin_format_rp($product['price']) ?></div>
+              <div class="text-secondary" id="prod-stock-label" style="font-size:12px;">Harga Satuan</div>
+              <div id="prod-price" style="font-family:var(--font-display);font-size:30px;font-weight:800;">Rp0</div>
             </div>
 
             <div class="qty-stepper" aria-label="Jumlah beli">
@@ -94,18 +54,18 @@ require_once __DIR__ . '/includes/header.php';
         </div>
       </div>
 
-      <!-- Right: Delivery Form, Leaflet Map Pin & Auto Tariff Card (NO Payment Gateway / COD) -->
-      <form id="checkout-form" class="card" data-product-id="<?= (int)$product['id'] ?>" data-product="<?= sendin_h((string)json_encode($product, JSON_UNESCAPED_UNICODE)) ?>" style="display:flex;flex-direction:column;gap:16px;">
+      <!-- Kanan: Alamat Pengantaran, Peta Leaflet & Tarif Otomatis (tanpa payment gateway/COD) -->
+      <form id="checkout-form" class="card" style="display:flex;flex-direction:column;gap:16px;">
         <h2 class="h2">Checkout &amp; Pengiriman Otomatis</h2>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div class="form-group">
             <label class="form-label" for="buyer-name">Nama Penerima</label>
-            <input class="form-input" id="buyer-name" type="text" value="<?= sendin_h($defaultBuyerName) ?>" required>
+            <input class="form-input" id="buyer-name" type="text" value="Rina Wijaya" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="buyer-phone">No. Telepon</label>
-            <input class="form-input" id="buyer-phone" type="tel" value="<?= sendin_h($defaultBuyerPhone) ?>" required>
+            <input class="form-input" id="buyer-phone" type="tel" value="0812-3456-7890" required>
           </div>
         </div>
 
@@ -137,7 +97,6 @@ require_once __DIR__ . '/includes/header.php';
           <div id="checkout-map" class="map-box"></div>
         </div>
 
-        <!-- Highlighted Tarif Kirim Otomatis Card -->
         <div class="tariff-card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span class="h3" style="font-size:16px;">Tarif Kirim Otomatis</span>
@@ -146,19 +105,19 @@ require_once __DIR__ . '/includes/header.php';
 
           <div class="tariff-row">
             <span style="color:var(--color-text-muted);">Jarak Jemput → Tujuan</span>
-            <strong id="calc-distance">4,2 km</strong>
+            <strong id="calc-distance">—</strong>
           </div>
           <div class="tariff-row">
             <span style="color:var(--color-text-muted);">Total Berat Paket</span>
-            <strong id="calc-weight">0,8 kg (800g)</strong>
+            <strong id="calc-weight">—</strong>
           </div>
           <div class="tariff-row">
             <span style="color:var(--color-text-muted);">Ongkos Kirim Otomatis</span>
-            <strong id="calc-fee" style="color:var(--color-accent-lime-bright);">Rp9.500</strong>
+            <strong id="calc-fee" style="color:var(--color-accent-lime-bright);">Rp0</strong>
           </div>
           <div class="tariff-row" style="padding-top:8px;border-top:1px solid var(--color-border-dark);font-size:15px;">
             <span style="color:var(--color-text-muted);">Total Pesanan (Produk + Ongkir)</span>
-            <strong id="calc-grand-total" style="color:var(--color-accent-lime-bright);font-size:18px;">Rp258.500</strong>
+            <strong id="calc-grand-total" style="color:var(--color-accent-lime-bright);font-size:18px;">Rp0</strong>
           </div>
 
           <div class="auto-assign-banner">
@@ -175,15 +134,23 @@ require_once __DIR__ . '/includes/header.php';
   </div>
 </main>
 
-<!-- Sticky Bottom Checkout Bar on Mobile -->
+<!-- Bar Checkout Sticky di Mobile -->
 <div class="mobile-sticky-checkout">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
     <span class="text-secondary" style="font-size:12px;">Total + Ongkir Otomatis</span>
-    <strong id="mobile-grand-total" style="font-family:var(--font-display);font-size:17px;">Rp258.500</strong>
+    <strong id="mobile-grand-total" style="font-family:var(--font-display);font-size:17px;">Rp0</strong>
   </div>
   <button type="button" id="mobile-checkout-btn" class="btn btn-primary btn-full">
     Beli Sekarang &amp; Cari Kurir Terdekat →
   </button>
 </div>
 
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<div id="app-footer"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/assets/js/store.js"></script>
+<script src="/assets/js/layout.js"></script>
+<script src="/assets/js/map.js"></script>
+<script src="/assets/js/app.js"></script>
+</body>
+</html>

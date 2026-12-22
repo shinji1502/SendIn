@@ -1,33 +1,39 @@
-<?php
-require_once __DIR__ . '/includes/mock-data.php';
-sendin_require_page_role('pembeli'); // pelacakan hanya untuk pembeli yang sudah login
-$pageTitle = 'Pelacakan Kiriman Real-Time — SendIn';
-$activeNav = 'lacak';
-$bodyClass = 'bg-surface has-bottom-nav';
-require_once __DIR__ . '/includes/header.php';
-?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pelacakan Kiriman Real-Time — SendIn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body class="bg-surface has-bottom-nav" style="visibility:hidden;" data-layout="buyer" data-active-nav="lacak" data-require-role="pembeli">
+<div id="app-header"></div>
 
 <main class="section" style="padding-top:28px;">
   <div class="container-narrow" id="tracking-root" style="display:flex;flex-direction:column;gap:16px;">
-    <!-- Top Tracking Status Bar -->
+    <!-- Bar Status Pelacakan -->
     <div class="tracking-header-bar">
       <div style="display:flex;align-items:center;gap:12px;">
-        <a href="/pesanan.php" aria-label="Kembali ke Pesanan Saya" style="display:inline-flex;padding:4px;">
+        <a href="/pesanan.html" aria-label="Kembali ke Pesanan Saya" style="display:inline-flex;padding:4px;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
         </a>
-        <h1 class="h3 text-accent" id="track-status-heading">Sedang Menuju Alamat Anda</h1>
+        <h1 class="h3 text-accent" id="track-status-heading">Memuat status...</h1>
       </div>
-      <a href="/kurir/rute.php" id="track-courier-link" class="text-secondary" style="font-size:12px;font-weight:600;" title="Simulasi aksi kurir">Buka Portal Kurir ↗</a>
+      <a href="/kurir/rute.html" id="track-courier-link" class="text-secondary" style="font-size:12px;font-weight:600;" title="Simulasi aksi kurir">Buka Portal Kurir ↗</a>
     </div>
 
-    <!-- Estimasi Tiba Card + 3-Step Horizontal Stepper -->
+    <!-- Kartu Estimasi Tiba + Stepper 3 Langkah -->
     <section class="card" style="display:flex;flex-direction:column;gap:18px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div>
           <div class="overline">ESTIMASI TIBA</div>
-          <div class="h2" id="track-eta-text" style="margin-top:2px;">Estimasi tiba: Hari ini, 14:30 – 15:00</div>
+          <div class="h2" id="track-eta-text" style="margin-top:2px;">—</div>
         </div>
-        <span id="track-status-badge" class="status-badge status-badge--transit">Sedang Menuju Alamat Anda</span>
+        <span id="track-status-badge" class="status-badge status-badge--transit">—</span>
       </div>
 
       <div class="stepper" aria-label="Progres Pengiriman">
@@ -56,39 +62,39 @@ require_once __DIR__ . '/includes/header.php';
       </div>
     </section>
 
-    <!-- SLA Info Banner -->
+    <!-- Banner SLA -->
     <div class="sla-banner">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
       <span>Jaminan Ketepatan Waktu SendIn • Status otomatis sinkron dari kurir</span>
     </div>
 
-    <!-- Order & Courier Card -->
+    <!-- Kartu Produk, Kurir & Resi -->
     <section class="card" style="display:flex;flex-direction:column;gap:14px;">
       <div style="display:flex;align-items:center;gap:14px;">
         <div class="order-card__thumb" id="track-thumb" style="width:62px;height:62px;"></div>
         <div style="flex:1;min-width:0;">
-          <strong id="track-item-title">Sepatu Batik Lokal (1× • 800g)</strong>
-          <div class="text-secondary" id="track-courier-info" style="font-size:13px;">Kurir: Budi Santoso • Vario AB 4123 XY</div>
-          <div class="text-muted" id="track-route-info" style="font-size:12px;">Andi Footwear → Jl. Pogung Baru No. 10 • Ongkir Rp9.500</div>
+          <strong id="track-item-title">—</strong>
+          <div class="text-secondary" id="track-courier-info" style="font-size:13px;">—</div>
+          <div class="text-muted" id="track-route-info" style="font-size:12px;">—</div>
         </div>
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <button type="button" id="copy-resi-btn" class="resi-copy-chip">
-          <span>Resi: <strong id="track-resi-value">SND-20261211-0042</strong></span>
+          <span>Resi: <strong id="track-resi-value">—</strong></span>
           <span class="text-accent" style="font-size:12px;">Salin</span>
         </button>
-        <a href="/pesanan.php" class="btn btn-secondary btn-sm">Rincian Pesanan</a>
+        <a href="/pesanan.html" class="btn btn-secondary btn-sm">Rincian Pesanan</a>
       </div>
     </section>
 
-    <!-- Vertical Chronological Timeline -->
+    <!-- Riwayat Timeline Vertikal -->
     <section class="card" style="display:flex;flex-direction:column;gap:16px;">
       <h2 class="h3">Riwayat Status Pengiriman</h2>
       <div id="track-timeline" class="timeline"></div>
     </section>
 
-    <!-- Completed Order Photo Proof of Delivery (PHOTO ONLY — NO SIGNATURE) -->
+    <!-- Pratinjau Foto Bukti Terima (Khusus Foto, Tanpa Tanda Tangan) -->
     <section class="card" id="bukti-foto" style="display:flex;flex-direction:column;gap:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <h2 class="h3">Lihat Foto Bukti Terima</h2>
@@ -98,7 +104,7 @@ require_once __DIR__ . '/includes/header.php';
       <div class="pod-preview">
         <div class="pod-preview__img">
           <img id="track-pod-img" src="" alt="Foto bukti serah terima paket">
-          <span class="pod-preview__ts" id="track-pod-ts">11 Des • 14:42</span>
+          <span class="pod-preview__ts" id="track-pod-ts">—</span>
         </div>
         <div>
           <strong id="track-pod-title">Tersedia otomatis saat status "Pesanan Tiba"</strong>
@@ -109,4 +115,10 @@ require_once __DIR__ . '/includes/header.php';
   </div>
 </main>
 
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<div id="app-footer"></div>
+
+<script src="/assets/js/store.js"></script>
+<script src="/assets/js/layout.js"></script>
+<script src="/assets/js/app.js"></script>
+</body>
+</html>

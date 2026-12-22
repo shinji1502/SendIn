@@ -1,16 +1,22 @@
-<?php
-$pageTitle = 'Unggah Foto Bukti Terima — Portal Kurir SendIn';
-$kurirNav = 'bukti';
-$compactHeader = true;
-// Tombol kembali membawa resi yang sedang dikerjakan
-$ruteQuery = isset($_GET['resi']) ? '?resi=' . rawurlencode((string)$_GET['resi']) : '';
-require_once __DIR__ . '/../includes/kurir-header.php';
-?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unggah Foto Bukti Terima — Portal Kurir SendIn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/kurir.css">
+</head>
+<body class="bg-surface" style="visibility:hidden;" data-layout="kurir" data-active-nav="bukti" data-require-role="kurir">
 
 <header class="kurir-header" style="padding:18px 24px;">
   <div class="container" style="padding-inline:0;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
     <div style="display:flex;align-items:center;gap:12px;">
-      <a href="/kurir/rute.php<?= sendin_h($ruteQuery) ?>" aria-label="Kembali ke Peta Rute" style="display:inline-flex;color:#FFFFFF;">
+      <a href="/kurir/rute.html" id="bukti-back-link" aria-label="Kembali ke Peta Rute" style="display:inline-flex;color:#FFFFFF;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
       </a>
       <h1 class="h3" style="font-size:18px;">Unggah Foto Bukti Terima</h1>
@@ -18,9 +24,9 @@ require_once __DIR__ . '/../includes/kurir-header.php';
     </div>
 
     <div style="display:inline-flex;align-items:center;gap:12px;padding:8px 14px;border-radius:12px;background:var(--color-bg-dark-elevated);border:1px solid var(--color-border-dark);font-size:13px;">
-      <strong class="text-lime" data-pod-resi>SND-20261211-0042</strong>
+      <strong class="text-lime" data-pod-resi>—</strong>
       <span style="color:var(--color-text-muted);">•</span>
-      <span>Penerima: <strong data-pod-buyer>Rina Wijaya</strong></span>
+      <span>Penerima: <strong data-pod-buyer>—</strong></span>
     </div>
   </div>
 </header>
@@ -28,7 +34,7 @@ require_once __DIR__ . '/../includes/kurir-header.php';
 <main class="section" style="padding-top:28px;">
   <div class="container">
     <div class="pod-layout">
-      <!-- Left Column: Camera / File Upload + Captured Preview (NO SIGNATURE PAD) -->
+      <!-- Kolom Kiri: Unggah Foto (Tanpa Kanvas Tanda Tangan) -->
       <div style="display:flex;flex-direction:column;gap:18px;">
         <label class="upload-dropzone" for="pod-file-input">
           <span class="upload-dropzone__icon" aria-hidden="true">
@@ -57,15 +63,15 @@ require_once __DIR__ . '/../includes/kurir-header.php';
         </div>
       </div>
 
-      <!-- Right Column: Handover Summary + Optional Note + Active/Disabled Submit CTA -->
+      <!-- Kolom Kanan: Ringkasan, Catatan Kurir (pod_note), & Tombol Selesaikan -->
       <div style="display:flex;flex-direction:column;gap:18px;">
         <section class="card" style="display:flex;flex-direction:column;gap:10px;">
           <h2 class="h3">Ringkasan Serah Terima</h2>
-          <div class="tariff-row"><span class="text-secondary">Nomor Resi</span><strong data-pod-resi>SND-20261211-0042</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Penerima</span><strong data-pod-buyer>Rina Wijaya</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Alamat Tujuan</span><strong id="pod-sum-addr" style="text-align:right;">Jl. Pogung Baru No. 10, Sleman</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Item &amp; Berat</span><strong id="pod-sum-item">1× Sepatu Batik Lokal • 0,8 kg</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Kurir Mitra</span><strong id="pod-sum-courier">Budi Santoso (Vario AB 4123 XY)</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Nomor Resi</span><strong data-pod-resi>—</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Penerima</span><strong data-pod-buyer>—</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Alamat Tujuan</span><strong id="pod-sum-addr" style="text-align:right;">—</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Item &amp; Berat</span><strong id="pod-sum-item">—</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Kurir Mitra</span><strong id="pod-sum-courier">—</strong></div>
         </section>
 
         <section class="card" style="display:flex;flex-direction:column;gap:14px;">
@@ -80,7 +86,7 @@ require_once __DIR__ . '/../includes/kurir-header.php';
             <button type="button" class="note-chip" data-note-chip="Ditaruh aman di teras rumah atas izin penerima">Ditaruh di teras</button>
           </div>
 
-          <!-- Strictly disabled until a photo is selected/captured -->
+          <!-- Tetap nonaktif sebelum foto bukti dipilih -->
           <button type="button" id="pod-submit-btn" class="btn btn-primary btn-lg btn-full" disabled>
             Selesaikan Pengiriman ✓
           </button>
@@ -97,8 +103,8 @@ require_once __DIR__ . '/../includes/kurir-header.php';
   </div>
 </main>
 
-<script>window.SENDIN_SEED = <?= $SENDIN_SEED_JSON ?>;</script>
 <script src="/assets/js/store.js"></script>
+<script src="/assets/js/layout.js"></script>
 <script src="/assets/js/app.js"></script>
 </body>
 </html>
