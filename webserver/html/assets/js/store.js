@@ -1,6 +1,6 @@
 /* ==========================================================================
    SendIn — Live MariaDB API Client & State Container (store.js)
-   All mutations persist directly to MariaDB via /api.php (PDO Prepared Statements).
+   Seluruh autentikasi dan mutasi data langsung ke /api.php (PDO Prepared Statements).
    ========================================================================== */
 
 (function (global) {
@@ -8,51 +8,58 @@
 
   const API_URL = '/api.php';
   let currentState = null;
+  let currentUser = null;
 
-  function buildInitialState() {
-    const seed = global.SENDIN_SEED || {};
+  function buildEmptyState() {
     return {
-      dbConnected: Boolean(seed.dbConnected),
-      dbError: seed.dbError || null,
-      products: Array.isArray(seed.products) ? seed.products : [],
-      orders: Array.isArray(seed.orders) ? seed.orders : [],
-      couriers: Array.isArray(seed.couriers) ? seed.couriers : [],
-      tariff: seed.tariff || { base: 4300, baseKm: 2, perKm: 2000, perKg: 1000 },
-      kpis: seed.kpis || {
+      dbConnected: true,
+      dbError: null,
+      role: null,
+      products: [],
+      orders: [],
+      couriers: [],
+      tariff: { base: 4300, baseKm: 2, perKm: 2000, perKg: 1000 },
+      kpis: {
         totalOrders: 0,
         activeOrders: 0,
         doneOrders: 0,
         disputeOrders: 0,
-        avgFee: 9500,
+        avgFee: 0,
         onlineCouriers: 0,
         totalCouriers: 0,
-        onTimePct: 96.4
+        onTimePct: null
       },
-      slaTrend: Array.isArray(seed.slaTrend) ? seed.slaTrend : [],
-      courierOnline: typeof seed.courierOnline === 'boolean' ? seed.courierOnline : true,
-      activeCourierId: Number(seed.activeCourierId || 1),
-      availableImages: Array.isArray(seed.availableImages) ? seed.availableImages : []
+      slaTrend: [],
+      courierOnline: true,
+      activeCourierId: 0,
+      availableImages: []
     };
   }
 
   function load() {
     if (!currentState) {
-      currentState = buildInitialState();
+      currentState = buildEmptyState();
     }
     return currentState;
   }
 
-  function applyState(nextState) {
+  function getUser() {
+    return currentUser;
+  }
+
+  function applyState(nextState, nextUser) {
+    if (nextUser !== undefined) {
+      currentUser = nextUser;
+    }
     if (!nextState) return load();
     currentState = nextState;
-    global.SENDIN_SEED = nextState;
     global.dispatchEvent(new CustomEvent('sendin:state-change', { detail: currentState }));
     return currentState;
   }
 
   function hasImage(file) {
     const st = load();
-    const avail = Array.isArray(st.availableImages) ? st.availableImages : null;
+    const avail = Array.isArray(st.availableImages) && st.availableImages.length ? st.availableImages : null;
     if (!file) return false;
     if (!avail) return true;
     return avail.includes(file);
@@ -113,9 +120,9 @@
 
   async function apiJson(action, payload) {
     const res = await fetch(`${API_URL}?action=${encodeURIComponent(action)}`, {
-      method: payload ? 'POST' : 'GET',
-      headers: payload ? { 'Content-Type': 'application/json' } : undefined,
-      body: payload ? JSON.stringify(payload) : undefined,
+      method: payload !== undefined ? 'POST' : 'GET',
+      headers: payload !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
       credentials: 'same-origin'
     });
     const json = await res.json().catch(() => ({ ok: false, error: 'Respons server tidak valid.' }));
@@ -125,9 +132,50 @@
       throw err;
     }
     if (json.state) {
-      applyState(json.state);
+      applyState(json.state, json.user !== undefined ? json.user : undefined);
+    } else if (json.user !== undefined) {
+      currentUser = json.user;
     }
     return json;
+  }
+
+  // Endpoint sesi (me) — dipakai oleh halaman privat sebelum merender data
+  async function me() {
+    try {
+      const json = await apiJson('me');
+      currentUser = json.user || null;
+      return currentUser;
+    } catch (e) {
+      currentUser = null;
+      return null;
+    }
+  }
+
+  async function checkAuth(requiredRole) {
+    const user = await me();
+    if (!user || (requiredRole && user.role !== requiredRole)) {
+      const next = global.location.pathname + global.location.search;
+      global.location.replace(`/login.html?next=${encodeURIComponent(next)}`);
+      return null;
+    }
+    return user;
+  }
+
+  async function login(email, password, next) {
+    return apiJson('login', { email, password, next: next || '' });
+  }
+
+  async function register(nama, phone, email, password, next) {
+    return apiJson('register', { nama, phone, email, password, next: next || '' });
+  }
+
+  async function demoLogin(role, next) {
+    return apiJson('demo_login', { role, next: next || '' });
+  }
+
+  async function logout() {
+    currentUser = null;
+    return apiJson('logout', {});
   }
 
   async function refresh() {
@@ -135,7 +183,10 @@
       const json = await apiJson('bootstrap');
       return json.state;
     } catch (e) {
-      return load();
+      const fallback = buildEmptyState();
+      fallback.dbConnected = false;
+      fallback.dbError = e.message;
+      return applyState(fallback);
     }
   }
 
@@ -185,7 +236,9 @@
     });
     const json = await res.json().catch(() => ({ ok: false, error: 'Gagal membaca respons upload.' }));
     if (!res.ok || !json.ok) {
-      throw new Error(json.error || 'Gagal mengunggah foto bukti terima.');
+      const err = new Error(json.error || 'Gagal mengunggah foto bukti terima.');
+      err.status = res.status;
+      throw err;
     }
     if (json.state) {
       applyState(json.state);
@@ -231,6 +284,13 @@
 
   global.SendInStore = {
     load,
+    getUser,
+    me,
+    checkAuth,
+    login,
+    register,
+    demoLogin,
+    logout,
     refresh,
     hasImage,
     formatRp,

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk / Daftar — SendIn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body>
+<div class="auth-split">
+  <!-- Panel Kiri Jet Black Full-Bleed -->
+  <section class="auth-brand">
+    <a href="/index.html" aria-label="Beranda SendIn" class="auth-brand__logo">
+      <span class="brand-logo brand-logo--dark">
+        <img src="/assets/images/logo-dark.jpeg" alt="SendIn" class="brand-logo__img" style="height:44px;">
+      </span>
+    </a>
+
+    <div class="auth-brand__body">
+      <h1 class="hero__title" style="margin-bottom:16px;">
+        BELANJA UMKM,
+        <span>ANTAR INSTAN.</span>
+      </h1>
+      <p class="auth-brand__desc">
+        Satu akun terintegrasi untuk Pembeli, Kurir Mitra, dan Admin UMKM Yogyakarta. Tanpa biaya tersembunyi, kurir langsung ditugaskan otomatis.
+      </p>
+
+      <ul class="auth-points">
+        <li><span class="auth-points__check">✓</span> Kurir terdekat langsung ditugaskan saat checkout</li>
+        <li><span class="auth-points__check">✓</span> Tarif otomatis berdasarkan jarak (km) &amp; berat (kg)</li>
+        <li><span class="auth-points__check">✓</span> Lacak real-time lengkap dengan foto bukti terima</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Form Masuk / Daftar -->
+  <section class="auth-form-area">
+    <div class="auth-card">
+      <div>
+        <h2 class="h2">Selamat Datang di SendIn</h2>
+        <p class="text-secondary" style="margin-top:4px;">Masuk ke akun Anda untuk berbelanja atau memantau kiriman.</p>
+      </div>
+
+      <div id="auth-error" role="alert" style="display:none;padding:12px 14px;border-radius:12px;background:#FEE2E2;color:#991B1B;font-size:13px;font-weight:500;"></div>
+
+      <div class="segmented-tabs" role="tablist">
+        <button type="button" class="segmented-tabs__btn is-active" id="tab-masuk" role="tab" aria-selected="true">Masuk</button>
+        <button type="button" class="segmented-tabs__btn" id="tab-daftar" role="tab" aria-selected="false">Daftar</button>
+      </div>
+
+      <form id="auth-form" style="display:flex;flex-direction:column;gap:16px;">
+        <input type="hidden" id="auth-mode" value="masuk">
+
+        <div class="form-group" id="register-name-group" style="display:none;">
+          <label class="form-label" for="auth-nama">Nama Lengkap</label>
+          <input class="form-input" id="auth-nama" name="nama" type="text" placeholder="Rina Wijaya">
+        </div>
+
+        <div class="form-group" id="register-phone-group" style="display:none;">
+          <label class="form-label" for="auth-phone">No. Telepon</label>
+          <input class="form-input" id="auth-phone" name="phone" type="tel" placeholder="0812-3456-7890">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="auth-email">Email</label>
+          <input class="form-input" id="auth-email" name="email" type="email" value="rina.wijaya@email.com" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="auth-pass">Kata Sandi</label>
+          <input class="form-input" id="auth-pass" name="password" type="password" value="demo123" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full btn-lg" id="auth-submit-btn">Masuk →</button>
+      </form>
+
+      <div class="demo-box">
+        <div>
+          <strong style="font-size:13px;">Masuk Cepat dengan Akun Demo</strong>
+          <p class="text-secondary" style="font-size:12px;margin-top:2px;">Terhubung langsung ke tabel <code>users</code> MariaDB (sandi demo: <code>demo123</code>).</p>
+        </div>
+        <div class="demo-pills">
+          <button type="button" class="demo-pill" data-demo-role="pembeli">👤 Demo Pembeli</button>
+          <button type="button" class="demo-pill" data-demo-role="kurir">🛵 Demo Kurir</button>
+          <button type="button" class="demo-pill" data-demo-role="admin">🛡️ Demo Admin UMKM</button>
+        </div>
+      </div>
+
+      <div style="text-align:center;">
+        <a href="/index.html" class="text-secondary" style="font-size:12px;">← Kembali ke Beranda Storefront</a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="/assets/js/store.js"></script>
+<script src="/assets/js/app.js"></script>
+</body>
+</html>

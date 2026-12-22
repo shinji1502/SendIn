@@ -1,12 +1,21 @@
 /* ==========================================================================
    SendIn — Interactive Application Controller (app.js)
-   Handles Storefront, Checkout, Orders, Tracking, Courier, and Admin UI
+   Menghubungkan seluruh 12 halaman .html murni ke backend /api.php (MariaDB).
    ========================================================================== */
 
 (function (global) {
   'use strict';
 
   const Store = global.SendInStore;
+
+  const CAT_ICONS = {
+    Semua: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
+    Kuliner: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3v7',
+    Fashion: 'M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z',
+    Kerajinan: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z M3 6h18 M16 10a4 4 0 0 1-8 0',
+    'Rumah Tangga': 'm3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10',
+    Minuman: 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z'
+  };
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -66,7 +75,6 @@
     return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
   }
 
-  // Mobile Menu Drawer (Storefront)
   function initMobileMenu() {
     const btn = document.getElementById('mobile-menu-toggle');
     const dlg = document.getElementById('mobile-nav-dialog');
@@ -75,30 +83,126 @@
     dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
   }
 
-  // Update cart/active order count badges in navbar
   function syncOrderCounts() {
     const state = Store.load();
-    const activeCount = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal').length;
+    const activeCount = state.orders.filter(
+      o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal'
+    ).length;
     document.querySelectorAll('[data-active-order-count]').forEach(el => {
       el.textContent = String(activeCount);
     });
   }
 
   // =========================================================================
-  // [01] STOREFRONT HOME & CATALOG (index.php)
+  // [02] LOGIN / DAFTAR & AKUN DEMO (login.html)
+  // =========================================================================
+  function initLoginPage() {
+    const form = document.getElementById('auth-form');
+    if (!form) return;
+
+    const params = new URLSearchParams(global.location.search);
+    const nextUrl = params.get('next') || '';
+
+    const tabMasuk = document.getElementById('tab-masuk');
+    const tabDaftar = document.getElementById('tab-daftar');
+    const modeInput = document.getElementById('auth-mode');
+    const nameGroup = document.getElementById('register-name-group');
+    const phoneGroup = document.getElementById('register-phone-group');
+    const submitBtn = document.getElementById('auth-submit-btn');
+    const errBox = document.getElementById('auth-error');
+
+    function showError(msg) {
+      if (!errBox) return;
+      errBox.textContent = msg;
+      errBox.style.display = msg ? 'block' : 'none';
+    }
+
+    tabMasuk?.addEventListener('click', () => {
+      tabMasuk.classList.add('is-active');
+      tabMasuk.setAttribute('aria-selected', 'true');
+      tabDaftar.classList.remove('is-active');
+      tabDaftar.setAttribute('aria-selected', 'false');
+      modeInput.value = 'masuk';
+      nameGroup.style.display = 'none';
+      phoneGroup.style.display = 'none';
+      submitBtn.textContent = 'Masuk →';
+      showError('');
+    });
+
+    tabDaftar?.addEventListener('click', () => {
+      tabDaftar.classList.add('is-active');
+      tabDaftar.setAttribute('aria-selected', 'true');
+      tabMasuk.classList.remove('is-active');
+      tabMasuk.setAttribute('aria-selected', 'false');
+      modeInput.value = 'daftar';
+      nameGroup.style.display = 'flex';
+      phoneGroup.style.display = 'flex';
+      submitBtn.textContent = 'Daftar & Mulai Belanja →';
+      showError('');
+    });
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      showError('');
+      const mode = modeInput.value;
+      const email = document.getElementById('auth-email')?.value.trim() || '';
+      const password = document.getElementById('auth-pass')?.value || '';
+      const nama = document.getElementById('auth-nama')?.value.trim() || '';
+      const phone = document.getElementById('auth-phone')?.value.trim() || '';
+
+      submitBtn.disabled = true;
+      try {
+        const res = mode === 'daftar'
+          ? await Store.register(nama, phone, email, password, nextUrl)
+          : await Store.login(email, password, nextUrl);
+        global.location.href = res.redirect || '/index.html';
+      } catch (err) {
+        showError(err.message || 'Gagal memproses akun.');
+        submitBtn.disabled = false;
+      }
+    });
+
+    // 3 tombol cepat akun demo terhubung ke endpoint demo_login
+    document.querySelectorAll('[data-demo-role]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        showError('');
+        btn.disabled = true;
+        try {
+          const res = await Store.demoLogin(btn.dataset.demoRole, nextUrl);
+          global.location.href = res.redirect || '/index.html';
+        } catch (err) {
+          showError(err.message || 'Gagal masuk dengan akun demo.');
+          btn.disabled = false;
+        }
+      });
+    });
+
+    // Dukung akses cepat via ?demo=pembeli|kurir|admin
+    const autoDemo = params.get('demo');
+    if (autoDemo && ['pembeli', 'kurir', 'admin'].includes(autoDemo)) {
+      Store.demoLogin(autoDemo, nextUrl)
+        .then(res => { global.location.href = res.redirect || '/index.html'; })
+        .catch(err => showError(err.message || 'Gagal masuk akun demo.'));
+    }
+  }
+
+  // =========================================================================
+  // [01] STOREFRONT HOME & CATALOG (index.html)
   // =========================================================================
   function initStorefront() {
     const grid = document.getElementById('storefront-product-grid');
     if (!grid) return;
 
+    const catGrid = document.getElementById('storefront-category-grid');
     let activeCat = 'Semua';
-    // Kata kunci pencarian bisa datang dari navbar halaman lain (index.php?q=...)
+
+    // Kata kunci pencarian dapat berasal dari navbar halaman lain (index.html?q=...)
     const initialQ = new URLSearchParams(global.location.search).get('q') || '';
     let query = initialQ.trim().toLowerCase();
     if (initialQ) {
       document.querySelectorAll('[data-catalog-search]').forEach(inp => { inp.value = initialQ; });
     }
-    // Di beranda, enter pada kotak pencarian cukup memfilter tanpa reload
+
     document.querySelectorAll('[data-search-form]').forEach(f => {
       f.addEventListener('submit', e => {
         e.preventDefault();
@@ -106,12 +210,51 @@
       });
     });
 
+    function renderCategories(activeProducts) {
+      if (!catGrid) return;
+      // Hitung jumlah produk aktif per kategori dari DB; kategori kosong disembunyikan
+      const counts = {};
+      activeProducts.forEach(p => {
+        counts[p.category] = (counts[p.category] || 0) + 1;
+      });
+      const list = [['Semua', `${activeProducts.length} Produk`, CAT_ICONS.Semua]];
+      Object.keys(counts).forEach(cat => {
+        list.push([cat, `${counts[cat]} Produk`, CAT_ICONS[cat] || CAT_ICONS.Kerajinan]);
+      });
+
+      if (activeCat !== 'Semua' && !counts[activeCat]) {
+        activeCat = 'Semua';
+      }
+
+      catGrid.innerHTML = list.map(([cName, cCount, cPath]) => `
+        <button type="button" class="category-card ${activeCat === cName ? 'is-active' : ''}" data-cat-filter="${escapeHtml(cName)}">
+          <span class="category-card__icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F1115" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${cPath}"/></svg>
+          </span>
+          <strong style="font-size:13px;">${escapeHtml(cName)}</strong>
+          <span class="category-card__count text-secondary" style="font-size:11px;">${escapeHtml(cCount)}</span>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-cat-filter]').forEach(btn => {
+        btn.onclick = () => {
+          activeCat = btn.dataset.catFilter;
+          render();
+        };
+      });
+    }
+
     function render() {
       const state = Store.load();
-      const items = state.products.filter(p => {
-        if (!p.active) return false;
+      const activeProducts = state.products.filter(p => p.active);
+      renderCategories(activeProducts);
+
+      const items = activeProducts.filter(p => {
         const matchCat = activeCat === 'Semua' || p.category === activeCat;
-        const matchQ = !query || p.name.toLowerCase().includes(query) || p.store.toLowerCase().includes(query) || p.category.toLowerCase().includes(query);
+        const matchQ = !query
+          || p.name.toLowerCase().includes(query)
+          || p.store.toLowerCase().includes(query)
+          || p.category.toLowerCase().includes(query);
         return matchCat && matchQ;
       });
 
@@ -125,7 +268,7 @@
 
       grid.innerHTML = items.map(p => `
         <article class="product-card">
-          <a href="/produk.php?id=${p.id}" class="product-card__thumb">
+          <a href="/produk.html?id=${p.id}" class="product-card__thumb">
             ${productImageHtml(p.image, p.name)}
             <div class="product-card__badges">
               <span class="pill-cat">${escapeHtml(p.category)}</span>
@@ -134,26 +277,18 @@
           </a>
           <div class="product-card__body">
             <span class="product-card__store">${escapeHtml(p.store)}</span>
-            <a href="/produk.php?id=${p.id}" class="product-card__title">${escapeHtml(p.name)}</a>
+            <a href="/produk.html?id=${p.id}" class="product-card__title">${escapeHtml(p.name)}</a>
             <div class="product-card__rating">
               <span style="color:#F59E0B;">★</span> ${p.rating} <span class="text-muted" style="font-weight:400;">(${p.sold})</span>
             </div>
           </div>
           <div class="product-card__footer">
             <span class="product-card__price">${Store.formatRp(p.price)}</span>
-            <a href="/produk.php?id=${p.id}" class="btn btn-primary btn-sm">Beli</a>
+            <a href="/produk.html?id=${p.id}" class="btn btn-primary btn-sm">Beli</a>
           </div>
         </article>
       `).join('');
     }
-
-    document.querySelectorAll('[data-cat-filter]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        activeCat = btn.dataset.catFilter;
-        document.querySelectorAll('[data-cat-filter]').forEach(b => b.classList.toggle('is-active', b === btn));
-        render();
-      });
-    });
 
     document.querySelectorAll('[data-catalog-search]').forEach(inp => {
       inp.addEventListener('input', () => {
@@ -167,22 +302,57 @@
   }
 
   // =========================================================================
-  // [03] PRODUCT DETAIL & AUTO-CHECKOUT (produk.php)
+  // [03] PRODUCT DETAIL & AUTO-CHECKOUT (produk.html)
   // =========================================================================
   function initCheckout() {
     const form = document.getElementById('checkout-form');
     if (!form) return;
 
-    const productId = Number(form.dataset.productId);
-    let product;
-    try { product = JSON.parse(form.dataset.product || '{}'); } catch (e) { product = {}; }
-    product.id = product.id || productId;
+    const state = Store.load();
+    const params = new URLSearchParams(global.location.search);
+    const reqId = Number(params.get('id') || 2);
+    const product = state.products.find(p => Number(p.id) === reqId) || state.products[0];
+
+    if (!product) {
+      form.innerHTML = `<p class="h3">Produk belum tersedia</p><p class="text-secondary">Pastikan database sudah di-import lalu muat ulang halaman.</p>`;
+      return;
+    }
+
+    document.title = `${product.name} — Checkout Otomatis SendIn`;
+    const bcCat = document.getElementById('prod-bc-cat');
+    const bcName = document.getElementById('prod-bc-name');
+    if (bcCat) bcCat.textContent = `${product.category} UMKM`;
+    if (bcName) bcName.textContent = product.name;
+
+    const galleryImgSlot = document.getElementById('prod-gallery-img');
+    if (galleryImgSlot) galleryImgSlot.innerHTML = productImageHtml(product.image, product.name);
+    const weightPill = document.getElementById('prod-weight-pill');
+    if (weightPill) weightPill.textContent = `Berat Paket: ${product.weight_gram}g (${Store.formatKg(product.weight_gram)})`;
+    const storeEl = document.getElementById('prod-store-info');
+    if (storeEl) storeEl.textContent = `🏪 ${product.store} • ${product.store_address}`;
+    const ratingEl = document.getElementById('prod-rating-info');
+    if (ratingEl) ratingEl.innerHTML = `<span style="color:#F59E0B;">★</span> ${product.rating} (${product.sold} terjual)`;
+    const titleEl = document.getElementById('prod-title');
+    if (titleEl) titleEl.textContent = product.name;
+    const descEl = document.getElementById('prod-desc');
+    if (descEl) descEl.textContent = product.description || '';
+    const stockLbl = document.getElementById('prod-stock-label');
+    if (stockLbl) stockLbl.textContent = `Harga Satuan • Stok ${product.stock}`;
+    const priceEl = document.getElementById('prod-price');
+    if (priceEl) priceEl.textContent = Store.formatRp(product.price);
+
+    // Pre-fill penerima dari sesi login jika tersedia
+    const user = Store.getUser();
+    const buyerNameInp = document.getElementById('buyer-name');
+    const buyerPhoneInp = document.getElementById('buyer-phone');
+    if (user?.name && buyerNameInp) buyerNameInp.value = user.name;
+    if (user?.phone && buyerPhoneInp) buyerPhoneInp.value = user.phone;
+
     const maxQty = Math.max(1, Number(product.stock) || 1);
     const storeCoords = Array.isArray(product.coords) ? product.coords : [-7.7926, 110.3658];
-
     let qty = 1;
 
-    // Jarak tiap area tujuan dihitung dari koordinat gerai produk ini, bukan angka tetap
+    // Hitung jarak tiap area preset dari koordinat gerai toko asli
     const areaSelect = document.getElementById('dest-area-select');
     if (areaSelect && global.SendInMap) {
       Array.from(areaSelect.options).forEach(opt => {
@@ -218,16 +388,16 @@
       if (qty > 1) { qty--; recalc(); }
     });
     document.getElementById('qty-plus')?.addEventListener('click', () => {
-      // Jumlah beli tidak boleh melebihi stok
+      // Jumlah beli tidak boleh melebihi stok produk
       if (qty >= maxQty) {
         showToast(`Stok tersedia hanya ${maxQty} item.`);
         return;
       }
-      qty++; recalc();
+      qty++;
+      recalc();
     });
 
-    // Presets for quick address testing
-    document.getElementById('dest-area-select')?.addEventListener('change', e => {
+    areaSelect?.addEventListener('change', e => {
       const opt = e.target.selectedOptions[0];
       if (!opt) return;
       distanceKm = Number(opt.dataset.km || 4.2);
@@ -241,7 +411,7 @@
     });
 
     const mapCtrl = global.SendInMap?.initRouteMap('checkout-map', {
-      storeCoords: product.coords || [-7.7926, 110.3658],
+      storeCoords,
       destCoords,
       storeLabel: product.store,
       storeAddress: product.store_address,
@@ -258,8 +428,8 @@
 
     async function submitOrder(e) {
       if (e) e.preventDefault();
-      const buyerName = document.getElementById('buyer-name')?.value.trim() || 'Rina Wijaya';
-      const buyerPhone = document.getElementById('buyer-phone')?.value.trim() || '0812-3456-7890';
+      const buyerName = buyerNameInp?.value.trim() || 'Rina Wijaya';
+      const buyerPhone = buyerPhoneInp?.value.trim() || '0812-3456-7890';
       const address = document.getElementById('dest-address')?.value.trim();
       const note = document.getElementById('dest-note')?.value.trim() || '';
       if (!address) {
@@ -283,13 +453,13 @@
         });
         showToast(`Kurir ${ord.courierName} ditugaskan otomatis! Mengalihkan ke Pelacakan...`);
         setTimeout(() => {
-          global.location.href = `/lacak.php?resi=${encodeURIComponent(ord.resi)}`;
+          global.location.href = `/lacak.html?resi=${encodeURIComponent(ord.resi)}`;
         }, 400);
       } catch (err) {
-        if (err.status === 401) {
+        if (err.status === 401 || err.status === 403) {
           showToast('Silakan masuk sebagai Pembeli terlebih dahulu.');
           setTimeout(() => {
-            global.location.href = '/login.php?next=' + encodeURIComponent(global.location.pathname + global.location.search);
+            global.location.href = '/login.html?next=' + encodeURIComponent(global.location.pathname + global.location.search);
           }, 900);
           return;
         }
@@ -305,7 +475,7 @@
   }
 
   // =========================================================================
-  // [04] DAFTAR PESANAN SAYA (pesanan.php)
+  // [04] DAFTAR PESANAN SAYA (pesanan.html)
   // =========================================================================
   function initOrdersPage() {
     const listEl = document.getElementById('orders-list');
@@ -341,7 +511,7 @@
         listEl.innerHTML = `<div class="card" style="text-align:center;padding:40px;">
           <p class="h3">Belum ada pesanan pada status ini</p>
           <p class="text-secondary" style="margin:6px 0 18px;">Jelajahi produk UMKM lokal Yogyakarta untuk mulai berbelanja.</p>
-          <a href="/index.php#katalog" class="btn btn-primary">Belanja Sekarang →</a>
+          <a href="/index.html#katalog" class="btn btn-primary">Belanja Sekarang →</a>
         </div>`;
         return;
       }
@@ -349,13 +519,13 @@
       listEl.innerHTML = filtered.map(ord => {
         const isWaiting = ord.status === 'Menunggu';
         const isDone = ord.status === 'Pesanan Tiba';
-        const isCanceled = ord.status === 'Dibatalkan';
+        const isCanceled = ord.status === 'Dibatalkan' || ord.status === 'Gagal';
         const helperText = isWaiting
           ? 'Alamat masih dapat diubah atau dibatalkan sebelum kurir menjemput paket.'
           : isDone
             ? 'Paket tiba • Foto bukti serah terima tersedia untuk dilihat.'
             : isCanceled
-              ? 'Pesanan dibatalkan oleh pembeli.'
+              ? 'Pesanan dibatalkan atau gagal.'
               : 'Kurir sedang bertugas • Status otomatis sinkron real-time.';
 
         return `<article class="order-card">
@@ -387,10 +557,10 @@
                 <button type="button" class="btn btn-danger-soft btn-sm" data-cancel-ord="${escapeHtml(ord.resi)}">Batalkan Pesanan</button>
               ` : ''}
               ${!isDone && !isCanceled ? `
-                <a href="/lacak.php?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-sm">Lacak Kiriman →</a>
+                <a href="/lacak.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-sm">Lacak Kiriman →</a>
               ` : ''}
               ${isDone ? `
-                <a href="/lacak.php?resi=${encodeURIComponent(ord.resi)}#bukti-foto" class="btn btn-secondary btn-sm">Lihat Foto Bukti Terima</a>
+                <a href="/lacak.html?resi=${encodeURIComponent(ord.resi)}#bukti-foto" class="btn btn-secondary btn-sm">Lihat Foto Bukti Terima</a>
               ` : ''}
             </div>
           </div>
@@ -455,7 +625,7 @@
   }
 
   // =========================================================================
-  // [05] PELACAKAN KIRIMAN REAL-TIME (lacak.php)
+  // [05] PELACAKAN KIRIMAN REAL-TIME (lacak.html)
   // =========================================================================
   function initTrackingPage() {
     const root = document.getElementById('tracking-root');
@@ -469,7 +639,14 @@
       const ord = (reqResi && state.orders.find(o => o.resi.toLowerCase() === reqResi.toLowerCase()))
         || state.orders[0];
 
-      if (!ord) return;
+      if (!ord) {
+        root.innerHTML = `<div class="card" style="text-align:center;padding:40px;">
+          <p class="h3">Belum ada kiriman untuk dilacak</p>
+          <p class="text-secondary" style="margin:6px 0 18px;">Buat pesanan terlebih dahulu untuk memantau posisi kurir secara real-time.</p>
+          <a href="/index.html#katalog" class="btn btn-primary">Belanja Sekarang →</a>
+        </div>`;
+        return;
+      }
 
       const stepIdx = ord.status === 'Pesanan Tiba' ? 3 : ord.status === 'Sedang Menuju Alamat Anda' ? 2 : 1;
       const fillPct = stepIdx === 3 ? '100%' : stepIdx === 2 ? '50%' : '8%';
@@ -483,26 +660,26 @@
       badgeSlot.className = `status-badge ${Store.statusBadgeClass(ord.status)}`;
       badgeSlot.textContent = ord.status;
 
-      // Stepper
       document.getElementById('stepper-fill').style.width = fillPct;
-      const steps = document.querySelectorAll('.stepper__step');
-      steps.forEach((st, i) => {
+      document.querySelectorAll('.stepper__step').forEach((st, i) => {
         const num = i + 1;
         st.classList.remove('is-done', 'is-active');
-        if (num < stepIdx || (stepIdx === 3 && num === 3)) st.classList.add(stepIdx === 3 && num === 3 ? 'is-active' : 'is-done');
-        else if (num === stepIdx) st.classList.add('is-active');
+        if (num < stepIdx || (stepIdx === 3 && num === 3)) {
+          st.classList.add(stepIdx === 3 && num === 3 ? 'is-active' : 'is-done');
+        } else if (num === stepIdx) {
+          st.classList.add('is-active');
+        }
       });
 
-      // Order & Courier card
       document.getElementById('track-thumb').innerHTML = productImageHtml(ord.productImage, ord.productName);
       document.getElementById('track-item-title').textContent = `${ord.productName} (${ord.qty}× • ${ord.weightGram}g)`;
       document.getElementById('track-courier-info').textContent = `Kurir: ${ord.courierName} • ${ord.courierVehicle}`;
       document.getElementById('track-route-info').textContent = `${ord.storeName} → ${ord.destAddress} • Ongkir ${Store.formatRp(ord.shippingFee)}`;
       document.getElementById('track-resi-value').textContent = ord.resi;
-      const courierLink = document.getElementById('track-courier-link');
-      if (courierLink) courierLink.href = `/kurir/rute.php?resi=${encodeURIComponent(ord.resi)}`;
 
-      // Timeline
+      const courierLink = document.getElementById('track-courier-link');
+      if (courierLink) courierLink.href = `/kurir/rute.html?resi=${encodeURIComponent(ord.resi)}`;
+
       const tl = document.getElementById('track-timeline');
       tl.innerHTML = ord.timeline.map((row, idx) => `
         <div class="timeline-row ${idx === 0 ? 'is-active' : ''}">
@@ -521,14 +698,13 @@
         </div>
       `).join('');
 
-      // Proof of Delivery (PHOTO ONLY — NO SIGNATURE)
       const podImg = document.getElementById('track-pod-img');
       const podTs = document.getElementById('track-pod-ts');
       const podTitle = document.getElementById('track-pod-title');
       const podDesc = document.getElementById('track-pod-desc');
       if (ord.podPhoto || ord.status === 'Pesanan Tiba') {
         podImg.src = ord.podPhoto || defaultPodSvgDataUrl();
-        podTs.textContent = ord.podTimestamp || '11 Des • 14:42';
+        podTs.textContent = ord.podTimestamp || 'Selesai';
         podTitle.textContent = 'Foto Bukti Terima Tersimpan ✓';
         podDesc.textContent = `${ord.podNote || 'Paket diterima di alamat tujuan.'} • Tersimpan otomatis: ${ord.podTimestamp || 'Hari ini'} (Khusus foto, tanpa tanda tangan).`;
       } else {
@@ -551,7 +727,7 @@
   }
 
   // =========================================================================
-  // [06] PORTAL KURIR — BERANDA TUGAS (kurir/index.php)
+  // [06] PORTAL KURIR — BERANDA TUGAS (kurir/index.html)
   // =========================================================================
   function initKurirHome() {
     const grid = document.getElementById('kurir-tasks-grid');
@@ -570,11 +746,19 @@
       const state = Store.load();
       syncOnlineBtn();
 
+      const courier = state.couriers[0];
+      if (courier) {
+        const areaEl = document.getElementById('kurir-fleet-area');
+        const infoEl = document.getElementById('kurir-fleet-info');
+        if (areaEl) areaEl.textContent = courier.area;
+        if (infoEl) infoEl.textContent = `${courier.vehicle} • Kapasitas ${courier.capacity}`;
+      }
+
       const activeTasks = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal');
       const doneToday = state.orders.filter(o => o.status === 'Pesanan Tiba').length;
 
-      document.querySelectorAll('[data-kpi-active]').forEach(el => el.textContent = `${activeTasks.length} Paket`);
-      document.querySelectorAll('[data-kpi-done]').forEach(el => el.textContent = `${doneToday} Paket`);
+      document.querySelectorAll('[data-kpi-active]').forEach(el => { el.textContent = `${activeTasks.length} Paket`; });
+      document.querySelectorAll('[data-kpi-done]').forEach(el => { el.textContent = `${doneToday} Paket`; });
 
       if (!activeTasks.length) {
         grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:40px;">
@@ -592,7 +776,7 @@
         } else if (ord.status === 'Dijemput') {
           ctaHtml = `<button type="button" class="btn btn-primary btn-full" data-kurir-step="Sedang Menuju Alamat Anda" data-resi="${escapeHtml(ord.resi)}">Konfirmasi: Sedang Menuju Alamat Anda →</button>`;
         } else {
-          ctaHtml = `<a href="/kurir/rute.php?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-full">Buka Peta Rute & Selesaikan →</a>`;
+          ctaHtml = `<a href="/kurir/rute.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-full">Buka Peta Rute &amp; Selesaikan →</a>`;
         }
 
         return `<article class="task-card ${isFirst ? 'task-card--priority' : ''}">
@@ -628,7 +812,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${ctaHtml}
-            <a href="/kurir/rute.php?resi=${encodeURIComponent(ord.resi)}" class="btn btn-outline btn-full btn-sm">Lihat Detail & Peta Rute</a>
+            <a href="/kurir/rute.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-outline btn-full btn-sm">Lihat Detail &amp; Peta Rute</a>
           </div>
         </article>`;
       }).join('');
@@ -643,7 +827,7 @@
             showToast(`Status ${resi} diperbarui: ${next}`);
             if (next === 'Sedang Menuju Alamat Anda') {
               setTimeout(() => {
-                global.location.href = `/kurir/rute.php?resi=${encodeURIComponent(resi)}`;
+                global.location.href = `/kurir/rute.html?resi=${encodeURIComponent(resi)}`;
               }, 350);
             } else {
               render();
@@ -674,7 +858,7 @@
   }
 
   // =========================================================================
-  // [07] PORTAL KURIR — DETAIL PENGANTARAN & PETA RUTE (kurir/rute.php)
+  // [07] PORTAL KURIR — DETAIL PENGANTARAN & PETA RUTE (kurir/rute.html)
   // =========================================================================
   function initKurirRute() {
     const mapEl = document.getElementById('kurir-route-map');
@@ -684,9 +868,19 @@
     const reqResi = params.get('resi');
     const state = Store.load();
     const ord = (reqResi && state.orders.find(o => o.resi === reqResi))
-      || state.orders.find(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan')
+      || state.orders.find(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal')
       || state.orders[0];
-    if (!ord) return;
+
+    if (!ord) {
+      const panel = document.querySelector('.rute-panel');
+      if (panel) {
+        panel.innerHTML = `<div class="card" style="text-align:center;padding:32px;">
+          <p class="h3">Belum ada tugas pengantaran aktif</p>
+          <a href="/kurir/index.html" class="btn btn-primary" style="margin-top:14px;">Kembali ke Beranda Tugas</a>
+        </div>`;
+      }
+      return;
+    }
 
     document.getElementById('rute-resi').textContent = ord.resi;
     document.getElementById('rute-buyer-name').textContent = ord.buyerName;
@@ -724,7 +918,7 @@
       } else {
         ctaBtn.textContent = 'Tiba di Lokasi & Foto Bukti →';
         ctaBtn.onclick = () => {
-          global.location.href = `/kurir/bukti.php?resi=${encodeURIComponent(fresh.resi)}`;
+          global.location.href = `/kurir/bukti.html?resi=${encodeURIComponent(fresh.resi)}`;
         };
       }
     }
@@ -746,7 +940,7 @@
   }
 
   // =========================================================================
-  // [08] PORTAL KURIR — UNGGAH FOTO BUKTI TERIMA (PHOTO ONLY — NO SIGNATURE)
+  // [08] PORTAL KURIR — UNGGAH FOTO BUKTI TERIMA (kurir/bukti.html, PHOTO ONLY)
   // =========================================================================
   function initKurirBukti() {
     const fileInp = document.getElementById('pod-file-input');
@@ -756,12 +950,17 @@
     const reqResi = params.get('resi');
     const state = Store.load();
     const ord = (reqResi && state.orders.find(o => o.resi === reqResi))
-      || state.orders.find(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan')
+      || state.orders.find(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal')
       || state.orders[0];
+
+    const backLink = document.getElementById('bukti-back-link');
+    if (backLink && (reqResi || ord?.resi)) {
+      backLink.href = `/kurir/rute.html?resi=${encodeURIComponent(reqResi || ord.resi)}`;
+    }
     if (!ord) return;
 
-    document.querySelectorAll('[data-pod-resi]').forEach(el => el.textContent = ord.resi);
-    document.querySelectorAll('[data-pod-buyer]').forEach(el => el.textContent = ord.buyerName);
+    document.querySelectorAll('[data-pod-resi]').forEach(el => { el.textContent = ord.resi; });
+    document.querySelectorAll('[data-pod-buyer]').forEach(el => { el.textContent = ord.buyerName; });
     document.getElementById('pod-sum-addr').textContent = ord.destAddress;
     document.getElementById('pod-sum-item').textContent = `${ord.qty}× ${ord.productName} • ${Store.formatKg(ord.weightGram)}`;
     document.getElementById('pod-sum-courier').textContent = `${ord.courierName} (${ord.courierVehicle})`;
@@ -791,7 +990,7 @@
       }
     }
 
-    // Start empty so disabled state works strictly until photo is selected/captured!
+    // Tombol selesai tetap nonaktif sebelum foto dipilih
     setPhoto(null, null);
 
     fileInp.addEventListener('change', () => {
@@ -812,7 +1011,7 @@
       setPhoto(file, previewObjectUrl);
     });
 
-    // Generate a real PNG Blob for demo testing so real multipart upload to uploads/pod/ works even without a camera
+    // Foto simulasi PNG asli agar alur upload multipart ke uploads/pod/ dapat diuji tanpa kamera
     document.getElementById('pod-use-sample-btn')?.addEventListener('click', () => {
       const canvas = document.createElement('canvas');
       canvas.width = 640;
@@ -866,7 +1065,7 @@
         );
         showToast(`Pengiriman ${ord.resi} selesai! Foto disimpan di uploads/pod/ & MariaDB.`);
         setTimeout(() => {
-          global.location.href = '/kurir/index.php';
+          global.location.href = '/kurir/index.html';
         }, 650);
       } catch (err) {
         showToast(err.message || 'Gagal mengunggah foto bukti.');
@@ -877,11 +1076,18 @@
   }
 
   // =========================================================================
-  // [09] ADMIN DASHBOARD SLA (admin/index.php)
+  // [09] ADMIN DASHBOARD SLA (admin/index.html)
   // =========================================================================
   function initAdminDashboard() {
     const tbl = document.getElementById('admin-recent-tbody');
     if (!tbl) return;
+
+    const bulanId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    function fmtShortDate(iso) {
+      if (!iso) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      return `${d} ${bulanId[(m || 1) - 1]} ${y}`;
+    }
 
     function render() {
       const state = Store.load();
@@ -890,19 +1096,19 @@
       const onlineCouriers = state.couriers.filter(c => c.status !== 'Nonaktif');
       const avgFee = Number(kpis.avgFee || 0);
 
-      // Pil target: hijau bila memenuhi SLA, gelap bila belum ada data / di bawah target
       const setPill = (el, text, ok) => {
         if (!el) return;
         el.textContent = text;
         el.classList.remove('kpi-pill--lime', 'kpi-pill--soft', 'kpi-pill--dark');
         el.classList.add(ok ? el.dataset.okClass : 'kpi-pill--dark');
       };
+
       const onTime = kpis.onTimePct;
       const kpiOnTime = document.getElementById('kpi-ontime-pct');
-      if (kpiOnTime) kpiOnTime.textContent = onTime === null || onTime === undefined ? '—' : `${Number(onTime).toFixed(1).replace('.', ',')}%`;
+      if (kpiOnTime) kpiOnTime.textContent = (onTime === null || onTime === undefined) ? '—' : `${Number(onTime).toFixed(1).replace('.', ',')}%`;
       setPill(
         document.getElementById('kpi-ontime-pill'),
-        onTime === null || onTime === undefined ? 'Belum ada pengiriman selesai' : (onTime >= 95 ? 'Target ≥95% ✓' : 'Di bawah target 95%'),
+        (onTime === null || onTime === undefined) ? 'Belum ada pengiriman selesai' : (onTime >= 95 ? 'Target ≥95% ✓' : 'Di bawah target 95%'),
         onTime !== null && onTime !== undefined && onTime >= 95
       );
       setPill(
@@ -910,6 +1116,7 @@
         avgFee === 0 ? 'Belum ada data' : (avgFee <= 10200 ? 'Target ≤Rp10.200 ✓' : 'Di atas target Rp10.200'),
         avgFee > 0 && avgFee <= 10200
       );
+
       const kpiTotal = document.getElementById('kpi-total-orders');
       if (kpiTotal) kpiTotal.textContent = `${state.orders.length} total pesanan tercatat`;
       const kpiFee = document.getElementById('kpi-avg-fee');
@@ -924,7 +1131,28 @@
         el.textContent = `${onlineCouriers.length} Online`;
       });
 
-      // Active Couriers list
+      // Grafik tren SLA 7 hari terakhir dari MariaDB
+      const chartEl = document.getElementById('admin-sla-chart');
+      const rangeEl = document.getElementById('admin-sla-range');
+      const trend = Array.isArray(state.slaTrend) ? state.slaTrend : [];
+      if (rangeEl && trend.length) {
+        rangeEl.textContent = `${fmtShortDate(trend[0].date)} – ${fmtShortDate(trend[trend.length - 1].date)}`;
+      }
+      if (chartEl) {
+        const barsHtml = trend.map(pt => {
+          const pct = pt.pct;
+          const heightPct = pct === null || pct === undefined ? 4 : Math.max(25, Math.min(95, (Number(pct) - 90) * 10));
+          const label = pct === null || pct === undefined ? '–' : `${Number(pct).toFixed(1).replace('.', ',')}%`;
+          return `<div class="sla-bar-col ${pt.today ? 'sla-bar-col--today' : ''}">
+            <span class="sla-bar__pct">${label}</span>
+            <div class="sla-bar ${pt.today ? 'sla-bar--today' : ''}" style="height:${Math.round(heightPct)}%;"></div>
+            <span class="sla-bar__day">${escapeHtml(pt.day)}</span>
+          </div>`;
+        }).join('');
+        chartEl.innerHTML = `<span class="sla-chart__target-label">Target ≥95%</span>
+          <div class="sla-chart__target" aria-hidden="true"></div>${barsHtml}`;
+      }
+
       const cList = document.getElementById('admin-active-couriers');
       if (cList) {
         cList.innerHTML = state.couriers.slice(0, 4).map(c => {
@@ -940,7 +1168,6 @@
         }).join('');
       }
 
-      // Recent Shipments Table
       tbl.innerHTML = state.orders.slice(0, 6).map(o => `
         <tr>
           <td><strong>${escapeHtml(o.resi)}</strong></td>
@@ -956,7 +1183,7 @@
           <td class="text-secondary">${escapeHtml(o.courierName)}</td>
           <td><strong>${Store.formatRp(o.shippingFee)}</strong></td>
           <td><span class="status-badge ${Store.statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
-          <td><a href="/admin/pantau.php?resi=${encodeURIComponent(o.resi)}" class="btn btn-secondary btn-sm" style="color:var(--color-accent-lime-bright);">Pantau</a></td>
+          <td><a href="/admin/pantau.html?resi=${encodeURIComponent(o.resi)}" class="btn btn-secondary btn-sm" style="color:var(--color-accent-lime-bright);">Pantau</a></td>
         </tr>
       `).join('');
     }
@@ -967,7 +1194,7 @@
   }
 
   // =========================================================================
-  // [10] ADMIN PANTAU PENGIRIMAN (admin/pantau.php)
+  // [10] ADMIN PANTAU PENGIRIMAN (admin/pantau.html)
   // =========================================================================
   function initAdminPantau() {
     const listEl = document.getElementById('pantau-order-list');
@@ -1078,7 +1305,7 @@
   }
 
   // =========================================================================
-  // [11] ADMIN MANAJEMEN KURIR & TARIF OTOMATIS (admin/kurir-tarif.php)
+  // [11] ADMIN MANAJEMEN KURIR & TARIF OTOMATIS (admin/kurir-tarif.html)
   // =========================================================================
   function initAdminKurirTarif() {
     const tbody = document.getElementById('admin-couriers-tbody');
@@ -1175,7 +1402,6 @@
       }
     });
 
-    // Tab 2: Live Tariff Simulator
     const baseInp = document.getElementById('t-base');
     const kmInp = document.getElementById('t-per-km');
     const kgInp = document.getElementById('t-per-kg');
@@ -1201,11 +1427,9 @@
       document.getElementById('sim-total').textContent = Store.formatRp(res.total);
 
       const slaCheck = document.getElementById('sim-sla-check');
-      if (res.total <= 10200) {
-        slaCheck.textContent = '✓ Sesuai target rata-rata ongkir ≤Rp10.200';
-      } else {
-        slaCheck.textContent = '⚠ Di atas target rata-rata ongkir Rp10.200';
-      }
+      slaCheck.textContent = res.total <= 10200
+        ? '✓ Sesuai target rata-rata ongkir ≤Rp10.200'
+        : '⚠ Di atas target rata-rata ongkir Rp10.200';
     }
 
     [baseInp, kmInp, kgInp, simKmInp, simKgInp].forEach(inp => inp?.addEventListener('input', updateSim));
@@ -1226,7 +1450,7 @@
   }
 
   // =========================================================================
-  // [12] ADMIN KELOLA PRODUK KATALOG UMKM (admin/produk.php)
+  // [12] ADMIN KELOLA PRODUK KATALOG UMKM (admin/produk.html)
   // =========================================================================
   function initAdminProducts() {
     const tbody = document.getElementById('admin-products-tbody');
@@ -1249,9 +1473,7 @@
         <tr>
           <td>
             <div style="display:flex;align-items:center;gap:12px;">
-              <div class="mini-prod-thumb">
-                ${productImageHtml(p.image, p.name)}
-              </div>
+              <div class="mini-prod-thumb">${productImageHtml(p.image, p.name)}</div>
               <div>
                 <strong>${escapeHtml(p.name)}</strong>
                 <div class="text-secondary" style="font-size:12px;">${escapeHtml(p.store)}</div>
@@ -1369,11 +1591,33 @@
     render();
   }
 
-  // Boot all modules cleanly on DOMContentLoaded
-  document.addEventListener('DOMContentLoaded', () => {
+  // Boot terpusat: cek sesi (untuk halaman privat) → muat data MariaDB → render layout → aktifkan modul halaman
+  document.addEventListener('DOMContentLoaded', async () => {
+    const reqRole = document.body.dataset.requireRole;
+    if (reqRole) {
+      const okUser = await Store.checkAuth(reqRole);
+      if (!okUser) return;
+    }
+
+    if (document.getElementById('auth-form')) {
+      initLoginPage();
+      return;
+    }
+
+    const state = await Store.refresh();
+    const user = Store.getUser();
+
+    if (global.SendInLayout) {
+      global.SendInLayout.init(state, user);
+    }
+
+    // Tampilkan halaman setelah validasi sesi & layout siap
+    document.body.style.visibility = 'visible';
+
     initMobileMenu();
     syncOrderCounts();
     global.addEventListener('sendin:state-change', syncOrderCounts);
+
     initStorefront();
     initCheckout();
     initOrdersPage();
