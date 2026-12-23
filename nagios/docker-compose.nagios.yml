@@ -6,7 +6,7 @@ services:
     ports:
       - "8000:80"
     volumes:
-      - ./objects:/opt/nagios/etc/objects/custom
+      - ./objects:/opt/nagios/etc/monitor
     networks:
       - BizByte
 
