@@ -104,9 +104,10 @@ const SENDIN_AKSI_ROLE = [
     'save_product'          => 'admin',
     'toggle_product'        => 'admin',
     'delete_product'        => 'admin',
+    'get_users'             => 'admin',
 ];
 
-const SENDIN_GET_ACTIONS = ['me', 'bootstrap'];
+const SENDIN_GET_ACTIONS = ['me', 'bootstrap', 'get_users'];
 
 $action = (string)($_GET['action'] ?? $_POST['action'] ?? '');
 $rawBody = file_get_contents('php://input');
@@ -363,6 +364,10 @@ try {
         case 'delete_product':
             $res = sendin_repo_delete_product($pdo, (int)($data['id'] ?? 0));
             sendin_json(['ok' => true, 'result' => $res, 'state' => sendin_repo_bootstrap($pdo, $user)]);
+
+        case 'get_users':
+            $mod = sendin_repo_get_users_moderation($pdo);
+            sendin_json(['ok' => true, 'summary' => $mod['summary'], 'users' => $mod['users']]);
     }
 } catch (SendinForbiddenException $e) {
     sendin_json(['ok' => false, 'error' => $e->getMessage()], 403);

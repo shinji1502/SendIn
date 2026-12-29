@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Moderasi Akun — Admin SendIn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body class="bg-surface" style="visibility:hidden;" data-layout="admin" data-active-nav="akun" data-require-role="admin">
+<div id="app-admin-topbar"></div>
+
+<div class="admin-shell">
+  <aside id="app-admin-sidebar" class="admin-sidebar" aria-label="Menu Portal Admin"></aside>
+
+  <main class="admin-main">
+    <div class="admin-page-head">
+      <div>
+        <h1 class="h1">Moderasi Akun</h1>
+        <p class="text-secondary" style="margin-top:4px;">Pantau seluruh akun Pembeli, Kurir Mitra, dan Admin UMKM yang terdaftar di database SendIn.</p>
+      </div>
+      <span class="kpi-pill kpi-pill--soft" id="akun-sync-badge">Data Live MariaDB</span>
+    </div>
+
+    <!-- 4 Bento KPI Cards Ringkasan Akun -->
+    <section class="bento-kpi-grid" aria-label="Ringkasan Jumlah Akun Terdaftar">
+      <article class="kpi-card kpi-card--dark">
+        <span style="font-size:13px;color:var(--color-text-muted);">Total Akun Terdaftar</span>
+        <div class="kpi-card__val text-lime" id="akun-kpi-total">0</div>
+        <span class="kpi-pill kpi-pill--dark">Seluruh peran aktif</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="text-secondary" style="font-size:13px;">Total Pembeli</span>
+        <div class="kpi-card__val" id="akun-kpi-pembeli">0</div>
+        <span class="kpi-pill" style="background:#DBEAFE;color:#1D4ED8;">Role: Pembeli</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="text-secondary" style="font-size:13px;">Total Kurir Mitra</span>
+        <div class="kpi-card__val" id="akun-kpi-kurir">0</div>
+        <span class="kpi-pill kpi-pill--lime">Role: Kurir</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="text-secondary" style="font-size:13px;">Total Admin UMKM</span>
+        <div class="kpi-card__val" id="akun-kpi-admin">0</div>
+        <span class="kpi-pill kpi-pill--emerald">Role: Admin</span>
+      </article>
+    </section>
+
+    <!-- Filter Peran & Pencarian Nama / Email -->
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+      <input class="form-input" id="admin-akun-search" type="search" placeholder="Cari berdasarkan nama atau email akun..." style="max-width:360px;background:var(--color-bg-canvas);">
+      <div class="filter-tabs" role="tablist" aria-label="Filter Peran Akun">
+        <button type="button" class="filter-tab is-active" data-akun-role="semua" data-label="Semua">Semua</button>
+        <button type="button" class="filter-tab" data-akun-role="pembeli" data-label="Pembeli">Pembeli</button>
+        <button type="button" class="filter-tab" data-akun-role="kurir" data-label="Kurir">Kurir</button>
+        <button type="button" class="filter-tab" data-akun-role="admin" data-label="Admin">Admin</button>
+      </div>
+    </div>
+
+    <!-- Tabel Daftar Akun Terdaftar -->
+    <section class="card">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nama Pengguna</th>
+              <th>Email</th>
+              <th>Peran</th>
+              <th>No. HP &amp; Info</th>
+              <th>Waktu Terdaftar</th>
+            </tr>
+          </thead>
+          <tbody id="admin-akun-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="app-admin-bottomnav"></div>
+
+<script src="/assets/js/store.js"></script>
+<script src="/assets/js/layout.js"></script>
+<script src="/assets/js/app.js"></script>
+</body>
+</html>

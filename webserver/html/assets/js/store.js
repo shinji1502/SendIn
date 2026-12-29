@@ -281,6 +281,10 @@
     const json = await apiJson('delete_product', { id });
     return json.result;
   }
+
+  async function getUsers() {
+    return apiJson('get_users');
+  }
   
 global.SendInStore = {
     load,
@@ -310,7 +314,8 @@ global.SendInStore = {
     cycleCourierStatus,
     saveProduct,
     toggleProductActive,
-    deleteProduct
+    deleteProduct,
+    getUsers
   };
   global.Store = global.SendInStore;
 })(window);
