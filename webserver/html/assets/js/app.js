@@ -1326,6 +1326,14 @@
 
     function renderCouriers() {
       const state = Store.load();
+      if (!state.couriers.length) {
+        tbody.innerHTML = `<tr>
+          <td colspan="5" style="text-align:center;padding:28px;" class="text-secondary">
+            Belum ada data kurir mitra terdaftar.
+          </td>
+        </tr>`;
+        return;
+      }
       tbody.innerHTML = state.couriers.map(c => {
         const stStyle = c.status === 'Mengantar'
           ? 'background:var(--color-accent-lime);color:var(--color-text-primary);'
@@ -1339,9 +1347,6 @@
           <td class="text-secondary">${escapeHtml(c.area)}</td>
           <td>
             <button type="button" class="kpi-pill" style="${stStyle}" data-cycle-courier="${c.id}" title="Klik untuk ganti status">● ${escapeHtml(c.status)}</button>
-          </td>
-          <td>
-            <button type="button" class="btn btn-outline btn-sm" style="border-color:var(--color-border-default);" data-edit-courier="${c.id}">Edit</button>
           </td>
         </tr>`;
       }).join('');
@@ -1357,21 +1362,6 @@
             showToast(err.message || 'Gagal mengubah status kurir.');
             btn.disabled = false;
           }
-        });
-      });
-
-      tbody.querySelectorAll('[data-edit-courier]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const c = Store.load().couriers.find(x => Number(x.id) === Number(btn.dataset.editCourier));
-          if (!c || !courierDlg) return;
-          document.getElementById('courier-modal-title').textContent = 'Edit Kurir Mitra';
-          document.getElementById('c-id').value = c.id;
-          document.getElementById('c-name').value = c.name;
-          document.getElementById('c-vehicle').value = c.vehicle;
-          document.getElementById('c-capacity').value = c.capacity;
-          document.getElementById('c-area').value = c.area;
-          document.getElementById('c-status').value = c.status;
-          courierDlg.showModal();
         });
       });
     }
@@ -1591,6 +1581,110 @@
     render();
   }
 
+  // =========================================================================
+  // [13] ADMIN MODERASI AKUN (admin/akun.html)
+  // =========================================================================
+  async function initAdminAkun() {
+    const tbody = document.getElementById('admin-akun-tbody');
+    if (!tbody) return;
+
+    let allUsers = [];
+    let activeRole = 'semua';
+    let query = '';
+
+    function roleBadgeStyle(role) {
+      if (role === 'admin') {
+        return 'background:#0F1115;color:#C5F82A;';
+      }
+      if (role === 'kurir') {
+        return 'background:#B8E62E;color:#0F1115;';
+      }
+      return 'background:#DBEAFE;color:#1D4ED8;';
+    }
+
+    function render() {
+      const filtered = allUsers.filter(u => {
+        const matchRole = activeRole === 'semua' || u.role === activeRole;
+        const matchQ = !query
+          || u.name.toLowerCase().includes(query)
+          || u.email.toLowerCase().includes(query);
+        return matchRole && matchQ;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr>
+          <td colspan="5" style="text-align:center;padding:32px;" class="text-secondary">
+            Tidak ada akun yang cocok dengan filter atau kata kunci pencarian.
+          </td>
+        </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(u => {
+        const initials = (u.name || 'U')
+          .trim()
+          .split(/\s+/)
+          .map(w => w[0] || '')
+          .join('')
+          .slice(0, 2)
+          .toUpperCase();
+        return `<tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="kurir-avatar" style="width:32px;height:32px;font-size:12px;">${escapeHtml(initials)}</span>
+              <div>
+                <strong>${escapeHtml(u.name)}</strong>
+                <div class="text-secondary" style="font-size:11px;">ID #${u.id}</div>
+              </div>
+            </div>
+          </td>
+          <td>${escapeHtml(u.email)}</td>
+          <td><span class="kpi-pill" style="${roleBadgeStyle(u.role)}">${escapeHtml(u.roleLabel)}</span></td>
+          <td>
+            <div>${escapeHtml(u.phone || '—')}</div>
+            ${u.extraInfo ? `<div class="text-secondary" style="font-size:11px;">${escapeHtml(u.extraInfo)}</div>` : ''}
+          </td>
+          <td class="text-secondary" style="white-space:nowrap;">${escapeHtml(u.registeredText)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    document.querySelectorAll('[data-akun-role]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeRole = btn.dataset.akunRole;
+        document.querySelectorAll('[data-akun-role]').forEach(b => b.classList.toggle('is-active', b === btn));
+        render();
+      });
+    });
+
+    document.getElementById('admin-akun-search')?.addEventListener('input', e => {
+      query = e.target.value.trim().toLowerCase();
+      render();
+    });
+
+    try {
+      const res = await Store.getUsers();
+      allUsers = Array.isArray(res.users) ? res.users : [];
+      const sum = res.summary || { total: allUsers.length, pembeli: 0, kurir: 0, admin: 0 };
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+      setTxt('akun-kpi-total', sum.total);
+      setTxt('akun-kpi-pembeli', sum.pembeli);
+      setTxt('akun-kpi-kurir', sum.kurir);
+      setTxt('akun-kpi-admin', sum.admin);
+
+      const counts = { semua: sum.total, pembeli: sum.pembeli, kurir: sum.kurir, admin: sum.admin };
+      document.querySelectorAll('[data-akun-role]').forEach(btn => {
+        const key = btn.dataset.akunRole;
+        const base = btn.dataset.label;
+        btn.textContent = `${base} (${counts[key] ?? 0})`;
+      });
+      render();
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:28px;color:#B91C1C;">${escapeHtml(err.message || 'Gagal memuat daftar akun.')}</td></tr>`;
+    }
+  }
+
   // Boot terpusat: cek sesi (untuk halaman privat) → muat data MariaDB → render layout → aktifkan modul halaman
   document.addEventListener('DOMContentLoaded', async () => {
     const reqRole = document.body.dataset.requireRole;
@@ -1629,6 +1723,7 @@
     initAdminPantau();
     initAdminKurirTarif();
     initAdminProducts();
+    initAdminAkun();
 
     document.querySelectorAll('[data-close-dialog]').forEach(btn => {
       btn.addEventListener('click', () => btn.closest('dialog')?.close());

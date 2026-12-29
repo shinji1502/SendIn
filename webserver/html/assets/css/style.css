@@ -887,9 +887,10 @@ img {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.3fr repeat(3, 0.85fr) 1.2fr;
-  gap: 32px;
-  margin-bottom: 36px;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 48px;
+  max-width: 960px;
+  margin: 0 auto 36px;
 }
 
 .footer-col__title {
@@ -933,7 +934,8 @@ img {
   font-size: 12px;
   color: var(--color-text-muted);
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
+  text-align: center;
   flex-wrap: wrap;
   gap: 12px;
 }
@@ -1701,7 +1703,7 @@ dialog.sendin-modal::backdrop {
   .container { padding-inline: 28px; }
   .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .footer-grid { grid-template-columns: 1.3fr 1fr 1fr; gap: 32px; }
 }
 
 @media (max-width: 900px) {

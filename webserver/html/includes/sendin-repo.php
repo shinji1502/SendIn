@@ -927,3 +927,59 @@ function sendin_repo_delete_product(PDO $pdo, int $productId): array {
         'products' => sendin_repo_get_products($pdo, false),
     ];
 }
+
+/**
+ * Daftar seluruh akun terdaftar untuk halaman Moderasi Akun Admin.
+ * Kolom password_hash tidak pernah diseleksi agar aman dan tidak bocor ke response JSON.
+ */
+function sendin_repo_get_users_moderation(PDO $pdo): array {
+    $sql = 'SELECT u.id, u.name, u.email, u.phone, u.role, u.created_at,
+                   c.vehicle_name, c.plate_number, c.area
+            FROM users u
+            LEFT JOIN couriers c ON c.user_id = u.id
+            ORDER BY u.created_at DESC, u.id ASC';
+    $rows = $pdo->query($sql)->fetchAll();
+
+    $summary = ['total' => 0, 'pembeli' => 0, 'kurir' => 0, 'admin' => 0];
+    $users = [];
+
+    foreach ($rows as $r) {
+        $role = (string)$r['role'];
+        $summary['total']++;
+        if (isset($summary[$role])) {
+            $summary[$role]++;
+        }
+
+        $extra = '';
+        if ($role === 'kurir' && !empty($r['vehicle_name'])) {
+            $extra = trim($r['vehicle_name'] . ' • ' . ($r['plate_number'] ?? ''))
+                . (!empty($r['area']) ? ' (' . $r['area'] . ')' : '');
+        }
+
+        $ts = !empty($r['created_at']) ? strtotime((string)$r['created_at']) : false;
+        $registeredText = $ts
+            ? date('d', $ts) . ' ' . sendin_bulan_id((int)date('n', $ts)) . ' ' . date('Y', $ts) . ' • ' . date('H:i', $ts) . ' WIB'
+            : '—';
+
+        $users[] = [
+            'id'             => (int)$r['id'],
+            'name'           => (string)$r['name'],
+            'email'          => (string)$r['email'],
+            'phone'          => (string)($r['phone'] ?? ''),
+            'role'           => $role,
+            'roleLabel'      => match ($role) {
+                'admin'   => 'Admin UMKM',
+                'kurir'   => 'Kurir Mitra',
+                default   => 'Pembeli',
+            },
+            'extraInfo'      => $extra,
+            'createdAt'      => (string)($r['created_at'] ?? ''),
+            'registeredText' => $registeredText,
+        ];
+    }
+
+    return [
+        'summary' => $summary,
+        'users'   => $users,
+    ];
+}

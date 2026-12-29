@@ -64,11 +64,16 @@
         </div>`
       : '';
 
+    // Tentukan link aktif awal di beranda berdasarkan hash URL (default: beranda)
+    let resolvedNav = activeNav;
+    if (activeNav === 'beranda') {
+      const hash = (global.location.hash || '').toLowerCase();
+      if (hash === '#kategori') resolvedNav = 'kategori';
+      else if (hash === '#katalog') resolvedNav = 'katalog';
+      else resolvedNav = 'beranda';
+    }
+
     slot.innerHTML = `
-      <div class="announcement-bar">
-        <span class="announcement-bar__dot" aria-hidden="true"></span>
-        <span>Pengiriman UMKM Lokal DIY • Kurir Terdekat Ditugaskan Otomatis • Lacak Real-Time &amp; Bukti Foto</span>
-      </div>
       <header class="site-header">
         <div class="container">
           <nav class="navbar" aria-label="Navigasi Utama">
@@ -76,12 +81,13 @@
               <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Buka menu">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
               </button>
-              <a href="/index.html" aria-label="Beranda SendIn">${renderLogo('light', '36px')}</a>
+              <a href="/index.html#beranda" aria-label="Beranda SendIn">${renderLogo('light', '36px')}</a>
               <div class="navbar__links">
-                <a href="/index.html#kategori" class="navbar__link ${activeNav === 'kategori' ? 'is-active' : ''}">Kategori</a>
-                <a href="/index.html#katalog" class="navbar__link ${activeNav === 'beranda' ? 'is-active' : ''}">Katalog</a>
-                <a href="/pesanan.html" class="navbar__link ${activeNav === 'pesanan' ? 'is-active' : ''}">Pesanan Saya</a>
-                <a href="/lacak.html" class="navbar__link ${activeNav === 'lacak' ? 'is-active' : ''}">Lacak</a>
+                <a href="/index.html#beranda" data-nav-key="beranda" class="navbar__link ${resolvedNav === 'beranda' ? 'is-active' : ''}">Beranda</a>
+                <a href="/index.html#kategori" data-nav-key="kategori" class="navbar__link ${resolvedNav === 'kategori' ? 'is-active' : ''}">Kategori</a>
+                <a href="/index.html#katalog" data-nav-key="katalog" class="navbar__link ${resolvedNav === 'katalog' ? 'is-active' : ''}">Katalog</a>
+                <a href="/pesanan.html" data-nav-key="pesanan" class="navbar__link ${resolvedNav === 'pesanan' ? 'is-active' : ''}">Pesanan Saya</a>
+                <a href="/lacak.html" data-nav-key="lacak" class="navbar__link ${resolvedNav === 'lacak' ? 'is-active' : ''}">Lacak</a>
               </div>
             </div>
 
@@ -110,7 +116,7 @@
             <button type="button" data-close-dialog aria-label="Tutup menu" style="font-size:20px;padding:4px 8px;">✕</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
-            <a href="/index.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Beranda &amp; Katalog UMKM</a>
+            <a href="/index.html#beranda" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Beranda &amp; Katalog UMKM</a>
             <a href="/pesanan.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Daftar Pesanan Saya</a>
             <a href="/lacak.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Pelacakan Kiriman Real-Time</a>
             <hr style="border:none;border-top:1px solid var(--color-border-default);margin:4px 0;">
@@ -123,6 +129,48 @@
         </div>
       </dialog>
     `;
+
+    // Sinkronkan garis bawah aktif navbar saat berpindah section di halaman utama
+    if (activeNav === 'beranda') {
+      const setActive = key => {
+        slot.querySelectorAll('.navbar__link[data-nav-key]').forEach(link => {
+          link.classList.toggle('is-active', link.dataset.navKey === key);
+        });
+      };
+
+      slot.querySelectorAll('.navbar__link[data-nav-key]').forEach(link => {
+        const key = link.dataset.navKey;
+        if (key === 'beranda' || key === 'kategori' || key === 'katalog') {
+          link.addEventListener('click', () => {
+            setActive(key);
+            if (key === 'beranda') {
+              global.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          });
+        }
+      });
+
+      const syncFromScroll = () => {
+        const katEl = document.getElementById('kategori');
+        const prodEl = document.getElementById('katalog');
+        const y = global.scrollY + 140;
+        if (prodEl && y >= prodEl.offsetTop) {
+          setActive('katalog');
+        } else if (katEl && y >= katEl.offsetTop) {
+          setActive('kategori');
+        } else {
+          setActive('beranda');
+        }
+      };
+
+      global.addEventListener('hashchange', () => {
+        const h = (global.location.hash || '').toLowerCase();
+        if (h === '#katalog') setActive('katalog');
+        else if (h === '#kategori') setActive('kategori');
+        else setActive('beranda');
+      });
+      global.addEventListener('scroll', syncFromScroll, { passive: true });
+    }
 
     bindLogoutTriggers(slot);
   }
@@ -165,8 +213,8 @@
         <div class="container">
           <div class="footer-grid">
             <div style="display:flex;flex-direction:column;gap:12px;">
-              <a href="/index.html" aria-label="SendIn">${renderLogo('dark', '38px')}</a>
-              <p style="font-size:13px;color:var(--color-text-muted);max-width:260px;">
+              <a href="/index.html#beranda" aria-label="SendIn">${renderLogo('dark', '38px')}</a>
+              <p style="font-size:13px;color:var(--color-text-muted);max-width:280px;">
                 Platform Storefront UMKM &amp; Last-Mile Delivery real-time untuk wilayah Yogyakarta &amp; sekitarnya.
               </p>
             </div>
@@ -190,29 +238,10 @@
                 <a href="/admin/index.html">Portal Admin UMKM</a>
               </div>
             </div>
-
-            <div>
-              <div class="footer-col__title">BANTUAN</div>
-              <div class="footer-col__links">
-                <a href="/admin/index.html">Jaminan SLA ≥95%</a>
-                <a href="/lacak.html#bukti-foto">Bukti Foto Terima</a>
-                <a href="/login.html">Akun Demo</a>
-              </div>
-            </div>
-
-            <div>
-              <div class="footer-col__title">LACAK RESI CEPAT</div>
-              <p style="font-size:12px;color:var(--color-text-muted);">Pantau status kiriman SendIn secara real-time.</p>
-              <form class="footer-track-form" action="/lacak.html" method="get">
-                <input type="text" name="resi" placeholder="SND-20261211-0042" value="SND-20261211-0042" aria-label="Nomor Resi">
-                <button type="submit" class="btn btn-primary btn-sm" style="padding-inline:14px;">→</button>
-              </form>
-            </div>
           </div>
 
           <div class="footer-bottom">
             <span>© 2026 SendIn — UMKM Storefront &amp; Last-Mile Delivery Fleet Management (DIY Yogyakarta)</span>
-            <span>Tanpa Payment Gateway/COD • Khusus Foto Bukti Terima</span>
           </div>
         </div>
       </footer>
@@ -364,6 +393,12 @@
                 <span>Kurir &amp; Tarif</span>
               </span>
             </a>
+            <a href="/admin/akun.html" class="admin-nav-item ${adminNav === 'akun' ? 'is-active' : ''}">
+              <span class="admin-nav-item__left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Moderasi Akun</span>
+              </span>
+            </a>
           </nav>
 
           <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--color-border-dark);display:flex;flex-direction:column;gap:6px;">
@@ -394,6 +429,7 @@
           <a href="/admin/pantau.html" class="${adminNav === 'pantau' ? 'is-active' : ''}"><span class="admin-mobile-bottomnav__pill">📍</span><span>Pantau</span></a>
           <a href="/admin/produk.html" class="${adminNav === 'produk' ? 'is-active' : ''}"><span class="admin-mobile-bottomnav__pill">📦</span><span>Produk</span></a>
           <a href="/admin/kurir-tarif.html" class="${adminNav === 'kurir' ? 'is-active' : ''}"><span class="admin-mobile-bottomnav__pill">🛵</span><span>Kurir</span></a>
+          <a href="/admin/akun.html" class="${adminNav === 'akun' ? 'is-active' : ''}"><span class="admin-mobile-bottomnav__pill">👥</span><span>Akun</span></a>
         </nav>
       `;
     }
