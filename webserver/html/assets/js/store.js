@@ -281,8 +281,8 @@
     const json = await apiJson('delete_product', { id });
     return json.result;
   }
-
-  global.SendInStore = {
+  
+global.SendInStore = {
     load,
     getUser,
     me,
@@ -312,4 +312,5 @@
     toggleProductActive,
     deleteProduct
   };
+  global.Store = global.SendInStore;
 })(window);
