@@ -13,25 +13,32 @@ Aplikasi web pengiriman lokal untuk produk UMKM berbasis HTML5, CSS3, JavaScript
 
 ## Fitur Utama
 
-- **Portal Pembeli:** katalog produk UMKM, hitung ongkir otomatis (jarak & berat), auto-assign kurir online terdekat saat checkout, ubah alamat atau batalkan pesanan selama status masih `menunggu`, serta pelacakan resi dan foto bukti terima.
-- **Portal Kurir:** toggle online/offline, daftar tugas pengantaran, peta rute pengantaran (Leaflet + OpenStreetMap), dan unggah foto bukti serah terima (JPG/PNG/WEBP, maks 5 MB).
-- **Portal Admin UMKM:** ringkasan KPI pengiriman, pantau pesanan & audit foto bukti terima, kelola kurir dan parameter tarif (lengkap dengan simulator), serta kelola produk katalog.
+- **Portal Pembeli (`index.html`, `login.html`, `produk.html`, `pesanan.html`, `lacak.html`):** katalog produk UMKM (filter kategori & pencarian), hitung ongkir otomatis (jarak & berat), auto-assign kurir online terdekat saat checkout, ubah alamat atau batalkan pesanan selama status masih `menunggu`, serta pelacakan resi dan foto bukti terima.
+- **Portal Kurir (`kurir/index.html`, `kurir/rute.html`, `kurir/bukti.html`):** toggle online/offline, daftar tugas pengantaran, peta rute pengantaran (Leaflet + OpenStreetMap), pelaporan pengiriman gagal, dan unggah foto bukti serah terima (JPG/PNG/WEBP, maks 5 MB).
+- **Portal Admin UMKM (`admin/index.html`, `admin/pantau.html`, `admin/kurir-tarif.html`, `admin/produk.html`, `admin/akun.html`):** ringkasan KPI SLA, pantau pesanan & audit foto bukti terima, kelola kurir dan parameter tarif (dengan simulator), kelola produk katalog + upload foto produk, serta moderasi akun (ubah peran & hapus akun).
 
 ## Struktur Folder
 
-- `webserver/` — Dockerfile, `docker-compose.yml`, dan source code web PHP di `webserver/html/`
-  - `api.php` — endpoint JSON & upload foto bukti terima
+- `webserver/` — Dockerfile, `docker-compose.yml`, dan source code aplikasi web di `webserver/html/`
+  - 13 halaman tampilan `.html` murni (tanpa PHP di sisi tampilan):
+    - Pembeli: `index.html`, `login.html`, `produk.html`, `pesanan.html`, `lacak.html`
+    - Kurir: `kurir/index.html`, `kurir/rute.html`, `kurir/bukti.html`
+    - Admin: `admin/index.html`, `admin/pantau.html`, `admin/kurir-tarif.html`, `admin/produk.html`, `admin/akun.html`
+  - `assets/css/` (`tokens.css`, `style.css`, `kurir.css`, `admin.css`) & `assets/js/` (`store.js`, `layout.js`, `map.js`, `app.js`)
+  - `api.php` — endpoint JSON (autentikasi, transaksi, moderasi akun, upload foto bukti terima & foto produk)
   - `cek-db.php` — halaman uji koneksi ke MariaDB
   - `config/database.php` — koneksi MariaDB via PDO
   - `includes/sendin-repo.php` — fungsi query database & transaksi
   - `database/sendin_web.sql` — skema tabel dan data awal (seed)
-  - `uploads/pod/` — penyimpanan foto bukti terima
+  - `uploads/pod/` — penyimpanan foto bukti terima (POD)
+  - `uploads/produk/` — penyimpanan foto produk hasil upload dari Portal Admin
 - `mariadb/` — konfigurasi container database MariaDB (`dbserver`, file compose: `docker-compose.db.yml`)
 - `nagios/` — konfigurasi monitoring Nagios Core
-- `docs/erd/` — dokumentasi ERD
-- `modul-tarif/` — modul perhitungan tarif
+- `storage/` — konfigurasi Garage S3 (infrastruktur terpisah, belum dihubungkan ke aplikasi web)
+- `backup/` — skrip/konfigurasi backup terpisah
+- `docs/erd/` — dokumentasi ERD proyek
 
-> **Catatan:** `modul-tarif/` dan `docs/erd/` disimpan sebagai arsip tugas terpisah. Web utama tidak memakainya; aplikasi berjalan lewat `webserver/html/api.php` dan skema `webserver/html/database/sendin_web.sql`.
+> **Catatan:** `docs/erd/` disimpan sebagai dokumentasi perancangan basis data. Web utama berjalan lewat 13 halaman `.html` murni yang terhubung ke `webserver/html/api.php` dan skema `webserver/html/database/sendin_web.sql`.
 
 ## Prasyarat
 
@@ -133,7 +140,7 @@ Semua akun demo menggunakan password: `demo123`
 
 ## Teknologi
 
-- Frontend: HTML5, CSS3, Vanilla JavaScript, Leaflet + OpenStreetMap (peta rute)
-- Backend: PHP 8.2 (`pdo_mysql`, prepared statements)
+- Frontend: HTML5 murni (13 halaman `.html`), CSS3 murni, Vanilla JavaScript, Leaflet + OpenStreetMap (peta rute)
+- Backend: PHP 8.2 JSON API (`api.php`, `pdo_mysql`, prepared statements)
 - Database: MariaDB 12.3
 - Infrastruktur: Docker Compose (Apache, MariaDB, Nagios Core)

@@ -143,7 +143,14 @@ function sendin_repo_sold_map(PDO $pdo): array {
 }
 
 function sendin_repo_map_product(array $r, int $sold, array $avail): array {
-    $img = $r['image_file'] ?: 'kopi-robusta.jpeg';
+    $img = (string)($r['image_file'] ?: 'kopi-robusta.jpeg');
+    // Foto bisa berasal dari folder assets/images/ atau hasil upload di uploads/produk/
+    if (str_starts_with($img, '/uploads/produk/') || str_starts_with($img, 'uploads/produk/')) {
+        $img = '/' . ltrim($img, '/');
+        $imgExists = is_file(__DIR__ . '/..' . $img);
+    } else {
+        $imgExists = in_array($img, $avail, true);
+    }
     return [
         'id'            => (int)$r['id'],
         'name'          => $r['name'],
@@ -158,7 +165,7 @@ function sendin_repo_map_product(array $r, int $sold, array $avail): array {
         'sold'          => $sold,
         'active'        => ((int)$r['is_active'] === 1),
         'image'         => $img,
-        'imageExists'   => in_array($img, $avail, true),
+        'imageExists'   => $imgExists,
         'description'   => (string)($r['description'] ?? ''),
     ];
 }
@@ -757,6 +764,59 @@ function sendin_repo_update_order_status(
     }
 }
 
+/**
+ * Tandai pengiriman gagal (oleh kurir untuk tugas miliknya, atau admin untuk pesanan aktif).
+ * Stok produk dikembalikan dan alasan dicatat di timeline.
+ */
+function sendin_repo_mark_order_failed(PDO $pdo, string $resi, string $alasan, ?int $courierId = null): array {
+    $alasanBersih = trim($alasan);
+    if ($alasanBersih === '') {
+        $alasanBersih = 'Kendala pengantaran di lokasi penerima';
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare('SELECT id, courier_id, product_id, qty, status FROM orders WHERE resi_code = ? FOR UPDATE');
+        $stmt->execute([$resi]);
+        $ord = $stmt->fetch();
+        if (!$ord) {
+            throw new RuntimeException('Pesanan dengan resi tersebut tidak ditemukan.');
+        }
+        if ($courierId !== null && ($ord['courier_id'] === null || (int)$ord['courier_id'] !== $courierId)) {
+            throw new SendinForbiddenException('Tugas pengantaran ini bukan milik Anda.');
+        }
+        if (!in_array($ord['status'], ['menunggu', 'dijemput', 'menuju_alamat'], true)) {
+            throw new InvalidArgumentException('Hanya pesanan aktif yang dapat ditandai gagal.');
+        }
+
+        $orderId = (int)$ord['id'];
+        $pdo->prepare("UPDATE orders SET status = 'gagal', eta_text = 'Pengiriman gagal' WHERE id = ?")
+            ->execute([$orderId]);
+        $pdo->prepare('UPDATE products SET stock = stock + ? WHERE id = ?')
+            ->execute([(int)$ord['qty'], (int)$ord['product_id']]);
+        $pdo->prepare('INSERT INTO order_timeline (order_id, status_label, description) VALUES (?, ?, ?)')
+            ->execute([$orderId, 'Pengiriman gagal', $alasanBersih]);
+
+        // Bebaskan status kurir jika tidak punya tugas aktif lain
+        if ($ord['courier_id'] !== null) {
+            $cid = (int)$ord['courier_id'];
+            $rem = $pdo->prepare("SELECT COUNT(*) FROM orders WHERE courier_id = ? AND status IN ('menunggu','dijemput','menuju_alamat')");
+            $rem->execute([$cid]);
+            if ((int)$rem->fetchColumn() === 0) {
+                $pdo->prepare("UPDATE couriers SET status = 'tersedia' WHERE id = ? AND is_online = 1")->execute([$cid]);
+            }
+        }
+
+        $pdo->commit();
+
+        $list = sendin_repo_get_orders($pdo, null, null, $orderId);
+        return $list[0] ?? ['resi' => $resi, 'status' => 'Gagal'];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 function sendin_repo_toggle_courier_online(PDO $pdo, int $courierId): bool {
     $stmt = $pdo->prepare('SELECT is_online FROM couriers WHERE id = ? LIMIT 1');
     $stmt->execute([$courierId]);
@@ -872,7 +932,12 @@ function sendin_repo_save_product(PDO $pdo, array $data): array {
     $price = max(0, (int)($data['price'] ?? 0));
     $weight = max(50, (int)($data['weight_gram'] ?? $data['weight_grams'] ?? 250));
     $stock = max(0, (int)($data['stock'] ?? 10));
-    $image = basename(trim((string)($data['image'] ?? ''))) ?: 'kopi-robusta.jpeg';
+    $rawImage = trim((string)($data['image'] ?? ''));
+    if (str_starts_with($rawImage, '/uploads/produk/') || str_starts_with($rawImage, 'uploads/produk/')) {
+        $image = '/uploads/produk/' . basename($rawImage);
+    } else {
+        $image = basename($rawImage) ?: 'kopi-robusta.jpeg';
+    }
     $desc = trim((string)($data['description'] ?? ''));
 
     if ($name === '' || $price <= 0) {
@@ -982,4 +1047,92 @@ function sendin_repo_get_users_moderation(PDO $pdo): array {
         'summary' => $summary,
         'users'   => $users,
     ];
+}
+
+/** Ubah peran (role) akun oleh admin. Admin tidak boleh mengubah perannya sendiri. */
+function sendin_repo_update_user_role(PDO $pdo, int $targetId, string $newRole, int $adminId): array {
+    $newRole = strtolower(trim($newRole));
+    if (!in_array($newRole, ['pembeli', 'kurir', 'admin'], true)) {
+        throw new InvalidArgumentException('Peran akun tidak valid.');
+    }
+    if ($targetId <= 0) {
+        throw new InvalidArgumentException('ID akun tidak valid.');
+    }
+    if ($targetId === $adminId) {
+        throw new InvalidArgumentException('Anda tidak dapat mengubah peran akun yang sedang digunakan.');
+    }
+
+    $chk = $pdo->prepare('SELECT id FROM users WHERE id = ? LIMIT 1');
+    $chk->execute([$targetId]);
+    if (!$chk->fetch()) {
+        throw new RuntimeException('Akun pengguna tidak ditemukan.');
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([$newRole, $targetId]);
+
+        // Jika dijadikan kurir dan belum punya data armada, buatkan baris dasar di tabel couriers
+        if ($newRole === 'kurir') {
+            $cStmt = $pdo->prepare('SELECT id FROM couriers WHERE user_id = ? LIMIT 1');
+            $cStmt->execute([$targetId]);
+            if (!$cStmt->fetch()) {
+                $plate = 'AB ' . random_int(1000, 9999) . ' XY';
+                $pdo->prepare(
+                    "INSERT INTO couriers (user_id, vehicle_name, plate_number, capacity_kg, area, lat, lng, is_online, status)
+                     VALUES (?, 'Motor Matic', ?, 20, 'Sleman', -7.7720, 110.3760, 1, 'tersedia')"
+                )->execute([$targetId, $plate]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+
+    return sendin_repo_get_users_moderation($pdo);
+}
+
+/** Hapus akun oleh admin (hanya jika tidak sedang dipakai dan belum punya riwayat pesanan). */
+function sendin_repo_delete_user(PDO $pdo, int $targetId, int $adminId): array {
+    if ($targetId <= 0) {
+        throw new InvalidArgumentException('ID akun tidak valid.');
+    }
+    if ($targetId === $adminId) {
+        throw new InvalidArgumentException('Anda tidak dapat menghapus akun yang sedang digunakan.');
+    }
+
+    $chk = $pdo->prepare('SELECT id FROM users WHERE id = ? LIMIT 1');
+    $chk->execute([$targetId]);
+    if (!$chk->fetch()) {
+        throw new RuntimeException('Akun pengguna tidak ditemukan.');
+    }
+
+    // Cek riwayat pesanan sebagai pembeli
+    $oBuyer = $pdo->prepare('SELECT COUNT(*) FROM orders WHERE buyer_id = ?');
+    $oBuyer->execute([$targetId]);
+    if ((int)$oBuyer->fetchColumn() > 0) {
+        throw new RuntimeException('Akun memiliki riwayat pesanan sehingga tidak bisa dihapus.');
+    }
+
+    // Cek riwayat pengantaran sebagai kurir
+    $oKurir = $pdo->prepare(
+        'SELECT COUNT(*) FROM orders o INNER JOIN couriers c ON c.id = o.courier_id WHERE c.user_id = ?'
+    );
+    $oKurir->execute([$targetId]);
+    if ((int)$oKurir->fetchColumn() > 0) {
+        throw new RuntimeException('Akun kurir ini memiliki riwayat pengantaran sehingga tidak bisa dihapus.');
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('DELETE FROM couriers WHERE user_id = ?')->execute([$targetId]);
+        $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$targetId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+
+    return sendin_repo_get_users_moderation($pdo);
 }

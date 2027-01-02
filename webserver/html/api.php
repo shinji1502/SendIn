@@ -29,7 +29,8 @@ function sendin_auth(?array $user, string $role): array {
     if (!$user) {
         sendin_json(['ok' => false, 'error' => 'Silakan masuk terlebih dahulu.'], 401);
     }
-    if (($user['role'] ?? '') !== $role) {
+    $allowedRoles = ($role === 'kurir_atau_admin') ? ['kurir', 'admin'] : [$role];
+    if (!in_array((string)($user['role'] ?? ''), $allowedRoles, true)) {
         sendin_json(['ok' => false, 'error' => 'Akun Anda tidak memiliki izin untuk aksi ini.'], 403);
     }
     return $user;
@@ -96,15 +97,19 @@ const SENDIN_AKSI_ROLE = [
     'update_address'        => 'pembeli',
     'cancel_order'          => 'pembeli',
     'update_order_status'   => 'kurir',
+    'mark_order_failed'     => 'kurir_atau_admin',
     'upload_pod'            => 'kurir',
     'toggle_courier_online' => 'kurir',
     'save_tariff'           => 'admin',
     'save_courier'          => 'admin',
     'cycle_courier_status'  => 'admin',
     'save_product'          => 'admin',
+    'upload_product_image'  => 'admin',
     'toggle_product'        => 'admin',
     'delete_product'        => 'admin',
     'get_users'             => 'admin',
+    'update_user_role'      => 'admin',
+    'delete_user'           => 'admin',
 ];
 
 const SENDIN_GET_ACTIONS = ['me', 'bootstrap', 'get_users'];
@@ -276,6 +281,23 @@ try {
             $order = sendin_repo_update_order_status($pdo, $resi, $next, $courierId);
             sendin_json(['ok' => true, 'order' => $order, 'state' => sendin_repo_bootstrap($pdo, $user)]);
 
+        case 'mark_order_failed':
+            $resi = trim((string)($data['resi'] ?? ''));
+            $alasan = trim((string)($data['alasan'] ?? ''));
+            if ($resi === '') {
+                sendin_json(['ok' => false, 'error' => 'Nomor resi wajib diisi.'], 400);
+            }
+            // Kurir hanya bisa melaporkan tugas miliknya; admin boleh menandai pesanan aktif mana pun
+            $courierFilter = null;
+            if ($user['role'] === 'kurir') {
+                $courierFilter = (int)($user['courier_id'] ?? 0);
+                if ($courierFilter <= 0) {
+                    sendin_json(['ok' => false, 'error' => 'Akun kurir ini belum terhubung ke data armada.'], 403);
+                }
+            }
+            $order = sendin_repo_mark_order_failed($pdo, $resi, $alasan, $courierFilter);
+            sendin_json(['ok' => true, 'order' => $order, 'state' => sendin_repo_bootstrap($pdo, $user)]);
+
         case 'upload_pod':
             $courierId = (int)($user['courier_id'] ?? 0);
             $resi = trim((string)($_POST['resi'] ?? ''));
@@ -357,6 +379,36 @@ try {
             $products = sendin_repo_save_product($pdo, $data);
             sendin_json(['ok' => true, 'products' => $products, 'state' => sendin_repo_bootstrap($pdo, $user)]);
 
+        case 'upload_product_image':
+            if (!isset($_FILES['product_image']) || !is_array($_FILES['product_image'])) {
+                sendin_json(['ok' => false, 'error' => 'Pilih file gambar produk terlebih dahulu.'], 400);
+            }
+            $file = $_FILES['product_image'];
+            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                sendin_json(['ok' => false, 'error' => 'Gagal menerima berkas gambar produk.'], 400);
+            }
+            if ((int)$file['size'] <= 0 || (int)$file['size'] > 5 * 1024 * 1024) {
+                sendin_json(['ok' => false, 'error' => 'Ukuran foto produk harus 1 KB hingga maksimal 5 MB.'], 400);
+            }
+
+            $mime = (new finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);
+            $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+            if (!isset($allowed[$mime])) {
+                sendin_json(['ok' => false, 'error' => 'Format foto produk harus JPG, PNG, atau WEBP.'], 400);
+            }
+
+            $uploadDir = __DIR__ . '/uploads/produk';
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0775, true) && !is_dir($uploadDir)) {
+                sendin_json(['ok' => false, 'error' => 'Folder unggahan uploads/produk tidak dapat dibuat.'], 500);
+            }
+
+            $fileName = sprintf('prod_%s_%s.%s', date('YmdHis'), bin2hex(random_bytes(3)), $allowed[$mime]);
+            $destPath = $uploadDir . '/' . $fileName;
+            if (!move_uploaded_file((string)$file['tmp_name'], $destPath)) {
+                sendin_json(['ok' => false, 'error' => 'Gagal menyimpan foto produk. Pastikan folder uploads/produk bisa ditulis.'], 500);
+            }
+            sendin_json(['ok' => true, 'image' => '/uploads/produk/' . $fileName]);
+
         case 'toggle_product':
             $updated = sendin_repo_toggle_product($pdo, (int)($data['id'] ?? 0));
             sendin_json(['ok' => true, 'product' => $updated, 'state' => sendin_repo_bootstrap($pdo, $user)]);
@@ -367,6 +419,19 @@ try {
 
         case 'get_users':
             $mod = sendin_repo_get_users_moderation($pdo);
+            sendin_json(['ok' => true, 'summary' => $mod['summary'], 'users' => $mod['users']]);
+
+        case 'update_user_role':
+            $mod = sendin_repo_update_user_role(
+                $pdo,
+                (int)($data['id'] ?? 0),
+                (string)($data['role'] ?? ''),
+                (int)$user['id']
+            );
+            sendin_json(['ok' => true, 'summary' => $mod['summary'], 'users' => $mod['users']]);
+
+        case 'delete_user':
+            $mod = sendin_repo_delete_user($pdo, (int)($data['id'] ?? 0), (int)$user['id']);
             sendin_json(['ok' => true, 'summary' => $mod['summary'], 'users' => $mod['users']]);
     }
 } catch (SendinForbiddenException $e) {

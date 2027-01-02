@@ -35,6 +35,7 @@
           <button type="button" class="filter-tab" data-pantau-filter="Dijemput">Dijemput</button>
           <button type="button" class="filter-tab" data-pantau-filter="Menunggu">Menunggu</button>
           <button type="button" class="filter-tab" data-pantau-filter="Pesanan Tiba">Tiba</button>
+          <button type="button" class="filter-tab" data-pantau-filter="Gagal">Gagal</button>
         </div>
 
         <div id="pantau-order-list" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -72,6 +73,10 @@
             </div>
           </div>
         </div>
+
+        <button type="button" id="pantau-fail-btn" class="btn btn-danger-soft btn-sm" style="display:none;align-self:flex-start;">
+          Tandai Pengiriman Gagal
+        </button>
       </section>
     </div>
   </main>

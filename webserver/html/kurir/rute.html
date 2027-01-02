@@ -22,7 +22,7 @@
       </a>
       <strong id="rute-resi" style="font-family:var(--font-display);font-size:16px;">—</strong>
     </div>
-    <span class="kpi-pill kpi-pill--lime">Menuju Pembeli</span>
+    <span id="rute-header-badge" class="kpi-pill kpi-pill--lime">Memuat...</span>
   </div>
 </header>
 
@@ -59,16 +59,19 @@
 
       <div class="sla-banner" id="rute-status-banner">✓ Memuat status...</div>
 
-      <div style="background:var(--color-bg-surface);padding:12px 14px;border-radius:12px;font-size:12px;display:flex;flex-direction:column;gap:6px;">
-        <span class="text-secondary">1. Paket Dijemput dari UMKM ✓</span>
-        <strong class="text-accent">2. Menuju Alamat Pembeli (Sedang Berlangsung)</strong>
-        <span class="text-muted">3. Tiba di Lokasi &amp; Unggah Foto Bukti Terima</span>
+      <div id="rute-steps" style="background:var(--color-bg-surface);padding:12px 14px;border-radius:12px;font-size:12px;display:flex;flex-direction:column;gap:6px;">
+        <span class="text-secondary">Memuat langkah pengantaran...</span>
       </div>
     </div>
 
-    <button type="button" id="rute-primary-cta" class="btn btn-primary btn-lg btn-full">
-      Tiba di Lokasi &amp; Foto Bukti →
-    </button>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button type="button" id="rute-primary-cta" class="btn btn-primary btn-lg btn-full">
+        Tiba di Lokasi &amp; Foto Bukti →
+      </button>
+      <button type="button" id="rute-fail-btn" class="btn btn-danger-soft btn-full btn-sm">
+        Laporkan Pengiriman Gagal
+      </button>
+    </div>
   </section>
 
   <!-- Panel Kanan (60% Desktop / Top 45% Mobile): Peta OpenStreetMap / Leaflet -->

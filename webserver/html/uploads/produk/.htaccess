@@ -1,0 +1,5 @@
+# Hanya izinkan akses file gambar produk; blokir eksekusi skrip
+<FilesMatch "\.(php|phtml|php3|php4|php5|phar|cgi|pl|sh)$">
+  Require all denied
+</FilesMatch>
+Options -Indexes

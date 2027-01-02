@@ -58,9 +58,13 @@
   }
 
   function hasImage(file) {
+    if (!file) return false;
+    // Foto hasil upload admin berada di /uploads/produk/
+    if (String(file).startsWith('/uploads/produk/') || String(file).startsWith('uploads/produk/')) {
+      return true;
+    }
     const st = load();
     const avail = Array.isArray(st.availableImages) && st.availableImages.length ? st.availableImages : null;
-    if (!file) return false;
     if (!avail) return true;
     return avail.includes(file);
   }
@@ -221,6 +225,11 @@
     return json.order;
   }
 
+  async function markOrderFailed(resi, alasan) {
+    const json = await apiJson('mark_order_failed', { resi, alasan });
+    return json.order;
+  }
+
   async function uploadPodPhoto(resi, fileOrBlob, note) {
     const fd = new FormData();
     fd.append('action', 'upload_pod');
@@ -272,6 +281,25 @@
     return json.products;
   }
 
+  async function uploadProductImage(file) {
+    const fd = new FormData();
+    fd.append('action', 'upload_product_image');
+    fd.append('product_image', file, file.name || 'produk.jpg');
+
+    const res = await fetch(`${API_URL}?action=upload_product_image`, {
+      method: 'POST',
+      body: fd,
+      credentials: 'same-origin'
+    });
+    const json = await res.json().catch(() => ({ ok: false, error: 'Gagal membaca respons upload foto produk.' }));
+    if (!res.ok || !json.ok) {
+      const err = new Error(json.error || 'Gagal mengunggah foto produk.');
+      err.status = res.status;
+      throw err;
+    }
+    return json.image;
+  }
+
   async function toggleProductActive(id) {
     const json = await apiJson('toggle_product', { id });
     return json.product;
@@ -285,8 +313,16 @@
   async function getUsers() {
     return apiJson('get_users');
   }
-  
-global.SendInStore = {
+
+  async function updateUserRole(id, role) {
+    return apiJson('update_user_role', { id, role });
+  }
+
+  async function deleteUser(id) {
+    return apiJson('delete_user', { id });
+  }
+
+  global.SendInStore = {
     load,
     getUser,
     me,
@@ -307,15 +343,19 @@ global.SendInStore = {
     updateOrderAddress,
     cancelOrder,
     updateOrderStatus,
+    markOrderFailed,
     uploadPodPhoto,
     toggleCourierOnline,
     saveTariff,
     saveCourier,
     cycleCourierStatus,
     saveProduct,
+    uploadProductImage,
     toggleProductActive,
     deleteProduct,
-    getUsers
+    getUsers,
+    updateUserRole,
+    deleteUser
   };
   global.Store = global.SendInStore;
 })(window);

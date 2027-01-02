@@ -97,8 +97,8 @@
             </form>
 
             <div class="navbar__actions">
-              <a href="/pesanan.html" class="icon-btn" aria-label="Pesanan Aktif">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+              <a href="/pesanan.html" class="icon-btn" aria-label="Pesanan Saya" title="Pesanan Saya">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
                 <span class="cart-count" data-active-order-count>${activeCount}</span>
               </a>
               ${authBtnHtml}
@@ -118,9 +118,9 @@
             <a href="/index.html#beranda" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Beranda &amp; Katalog UMKM</a>
             <a href="/pesanan.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Daftar Pesanan Saya</a>
             <a href="/lacak.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Pelacakan Kiriman Real-Time</a>
-            <hr style="border:none;border-top:1px solid var(--color-border-default);margin:4px 0;">
-            <a href="/kurir/index.html" class="btn btn-secondary btn-full">Buka Portal Kurir Mitra</a>
-            <a href="/admin/index.html" class="btn btn-secondary btn-full">Buka Portal Admin UMKM</a>
+            ${(!user || user.role === 'kurir' || user.role === 'admin') ? '<hr style="border:none;border-top:1px solid var(--color-border-default);margin:4px 0;">' : ''}
+            ${(!user || user.role === 'kurir') ? '<a href="/kurir/index.html" class="btn btn-secondary btn-full">Buka Portal Kurir Mitra</a>' : ''}
+            ${(!user || user.role === 'admin') ? '<a href="/admin/index.html" class="btn btn-secondary btn-full">Buka Portal Admin UMKM</a>' : ''}
             ${user
               ? `<button type="button" data-logout-trigger class="btn btn-primary btn-full">Keluar (${esc(user.name)})</button>`
               : `<a href="/login.html" class="btn btn-primary btn-full">Masuk / Akun Demo →</a>`}
@@ -131,6 +131,7 @@
 
     // Sinkronkan garis bawah aktif navbar saat berpindah section di halaman utama
     if (activeNav === 'beranda') {
+      let skipScroll = false;
       const setActive = key => {
         slot.querySelectorAll('.navbar__link[data-nav-key]').forEach(link => {
           link.classList.toggle('is-active', link.dataset.navKey === key);
@@ -141,19 +142,24 @@
         const key = link.dataset.navKey;
         if (key === 'beranda' || key === 'kategori' || key === 'katalog') {
           link.addEventListener('click', () => {
+            // Tahan sementara agar event scroll tidak menimpa pilihan klik
+            skipScroll = true;
             setActive(key);
             if (key === 'beranda') {
               global.scrollTo({ top: 0, behavior: 'smooth' });
             }
+            setTimeout(() => { skipScroll = false; }, 450);
           });
         }
       });
 
       const syncFromScroll = () => {
+        if (skipScroll) return;
         const katEl = document.getElementById('kategori');
         const prodEl = document.getElementById('katalog');
+        const nearBottom = (global.innerHeight + global.scrollY) >= (document.body.offsetHeight - 80);
         const y = global.scrollY + 140;
-        if (prodEl && y >= prodEl.offsetTop) {
+        if (nearBottom || (prodEl && y >= prodEl.offsetTop)) {
           setActive('katalog');
         } else if (katEl && y >= katEl.offsetTop) {
           setActive('kategori');
@@ -174,20 +180,38 @@
     bindLogoutTriggers(slot);
   }
 
-  function renderBuyerFooter(activeNav, hideBottomNav) {
+  function renderBuyerFooter(activeNav, hideBottomNav, user) {
     const slot = document.getElementById('app-footer');
     if (!slot) return;
+
+    const hash = (global.location.hash || '').toLowerCase();
+    const isKatalogTab = activeNav === 'katalog' || activeNav === 'kategori' || (activeNav === 'beranda' && (hash === '#katalog' || hash === '#kategori'));
+    const isBerandaTab = activeNav === 'beranda' && !isKatalogTab;
+
+    const bottomAccountItem = user
+      ? `<button type="button" data-logout-trigger class="mobile-bottom-nav__item" style="background:none;border:none;cursor:pointer;">
+          <span class="mobile-bottom-nav__pill">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </span>
+          <span>Keluar</span>
+        </button>`
+      : `<a href="/login.html" class="mobile-bottom-nav__item ${activeNav === 'akun' ? 'is-active' : ''}">
+          <span class="mobile-bottom-nav__pill">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </span>
+          <span>Masuk</span>
+        </a>`;
 
     const bottomNavHtml = hideBottomNav
       ? ''
       : `<nav class="mobile-bottom-nav" aria-label="Navigasi Mobile">
-          <a href="/index.html" class="mobile-bottom-nav__item ${activeNav === 'beranda' ? 'is-active' : ''}">
+          <a href="/index.html#beranda" class="mobile-bottom-nav__item ${isBerandaTab ? 'is-active' : ''}">
             <span class="mobile-bottom-nav__pill">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
             </span>
             <span>Beranda</span>
           </a>
-          <a href="/index.html#katalog" class="mobile-bottom-nav__item ${activeNav === 'kategori' ? 'is-active' : ''}">
+          <a href="/index.html#katalog" class="mobile-bottom-nav__item ${isKatalogTab ? 'is-active' : ''}">
             <span class="mobile-bottom-nav__pill">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
             </span>
@@ -199,13 +223,21 @@
             </span>
             <span>Pesanan</span>
           </a>
-          <a href="/login.html" class="mobile-bottom-nav__item ${activeNav === 'akun' ? 'is-active' : ''}">
-            <span class="mobile-bottom-nav__pill">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </span>
-            <span>Akun</span>
-          </a>
+          ${bottomAccountItem}
         </nav>`;
+
+    // Link portal di footer disesuaikan agar pembeli tidak terlempar ke halaman login saat klik
+    let footerPortalLinks = '';
+    if (!user) {
+      footerPortalLinks = `<a href="/kurir/index.html">Portal Kurir Mitra</a>
+                <a href="/admin/index.html">Portal Admin UMKM</a>`;
+    } else if (user.role === 'kurir') {
+      footerPortalLinks = `<a href="/kurir/index.html">Portal Kurir Mitra</a>`;
+    } else if (user.role === 'admin') {
+      footerPortalLinks = `<a href="/admin/index.html">Portal Admin UMKM</a>`;
+    } else {
+      footerPortalLinks = `<a href="/pesanan.html">Daftar Pesanan Saya</a>`;
+    }
 
     slot.innerHTML = `
       <footer class="site-footer">
@@ -221,10 +253,10 @@
             <div>
               <div class="footer-col__title">BELANJA</div>
               <div class="footer-col__links">
-                <a href="/index.html#katalog">Kuliner Lokal</a>
-                <a href="/index.html#katalog">Fashion &amp; Batik</a>
-                <a href="/index.html#katalog">Kerajinan Jogja</a>
-                <a href="/index.html#katalog">Kebutuhan Rumah</a>
+                <a href="/index.html?cat=Kuliner#katalog">Kuliner Lokal</a>
+                <a href="/index.html?cat=Fashion#katalog">Fashion &amp; Batik</a>
+                <a href="/index.html?cat=Kerajinan#katalog">Kerajinan Jogja</a>
+                <a href="/index.html#katalog">Semua Produk UMKM</a>
               </div>
             </div>
 
@@ -233,8 +265,7 @@
               <div class="footer-col__links">
                 <a href="/lacak.html">Lacak Kiriman</a>
                 <a href="/produk.html?id=2">Cek Tarif Otomatis</a>
-                <a href="/kurir/index.html">Portal Kurir Mitra</a>
-                <a href="/admin/index.html">Portal Admin UMKM</a>
+                ${footerPortalLinks}
               </div>
             </div>
           </div>
@@ -246,6 +277,7 @@
       </footer>
       ${bottomNavHtml}
     `;
+    bindLogoutTriggers(slot);
   }
 
   function renderKurirHeader(kurirNav, state, user) {
@@ -402,7 +434,6 @@
 
           <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--color-border-dark);display:flex;flex-direction:column;gap:6px;">
             <a href="/index.html" class="admin-nav-item" style="font-size:13px;">↗ Lihat Storefront Pembeli</a>
-            <a href="/kurir/index.html" class="admin-nav-item" style="font-size:13px;">↗ Lihat Portal Kurir</a>
           </div>
         </div>
 
@@ -441,7 +472,7 @@
 
     if (layout === 'buyer') {
       renderBuyerHeader(activeNav, user, state);
-      renderBuyerFooter(activeNav, ds.hideBottomNav === 'true');
+      renderBuyerFooter(activeNav, ds.hideBottomNav === 'true', user);
     } else if (layout === 'kurir') {
       renderKurirHeader(activeNav, state, user);
     } else if (layout === 'admin') {
