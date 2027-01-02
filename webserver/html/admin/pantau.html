@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pantau Pengiriman &amp; Detail Perjalanan — Admin SendIn</title>
+  <title>Pantau Pengiriman &amp; Detail Perjalanan | Admin SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -25,9 +25,8 @@
     </div>
 
     <div class="pantau-split">
-      <!-- Kiri: Daftar Pesanan dengan Filter -->
       <section class="card" style="display:flex;flex-direction:column;gap:14px;">
-        <input class="form-input" id="pantau-search" type="search" placeholder="Cari resi, nama pembeli, atau kurir...">
+        <input class="form-input" id="pantau-search" type="search" placeholder="Cari resi, nama pembeli, atau kurir..." aria-label="Cari pesanan">
 
         <div class="filter-tabs">
           <button type="button" class="filter-tab is-active" data-pantau-filter="Semua">Semua</button>
@@ -38,20 +37,21 @@
           <button type="button" class="filter-tab" data-pantau-filter="Gagal">Gagal</button>
         </div>
 
-        <div id="pantau-order-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <div id="pantau-order-list" style="display:flex;flex-direction:column;gap:10px;">
+          <p class="text-secondary" style="text-align:center;padding:24px;">Memuat daftar pengiriman...</p>
+        </div>
       </section>
 
-      <!-- Kanan: Panel Detail Monitoring & Audit POD -->
       <section class="card" style="display:flex;flex-direction:column;gap:16px;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:12px;">
             <div id="pantau-prod-thumb" class="mini-prod-thumb"></div>
             <div>
-              <h2 class="h2" id="pantau-resi">—</h2>
-              <div class="text-secondary" id="pantau-meta" style="font-size:13px;">—</div>
+              <h2 class="h2" id="pantau-resi">Memuat...</h2>
+              <div class="text-secondary" id="pantau-meta" style="font-size:13px;">-</div>
             </div>
           </div>
-          <span id="pantau-badge" class="status-badge status-badge--transit">—</span>
+          <span id="pantau-badge" class="status-badge status-badge--transit">-</span>
         </div>
 
         <div id="admin-pantau-map" class="map-box" style="height:220px;"></div>
@@ -64,7 +64,7 @@
         <div style="background:var(--color-bg-surface);border:1px solid var(--color-border-default);border-radius:16px;padding:14px;">
           <div class="pod-preview">
             <div class="pod-preview__img" style="width:124px;height:86px;">
-              <img id="pantau-pod-img" src="" alt="Foto bukti terima audit">
+              <img id="pantau-pod-img" src="" alt="Foto bukti terima audit" width="124" height="86">
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               <strong style="font-size:14px;">Foto Bukti Terima (Audit &amp; Sengketa)</strong>
@@ -79,6 +79,29 @@
         </button>
       </section>
     </div>
+
+    <dialog id="fail-reason-modal" class="sendin-modal" aria-labelledby="fail-modal-title">
+      <form id="fail-reason-form" class="sendin-modal__inner">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 id="fail-modal-title" class="h3">Tandai Pengiriman Gagal</h2>
+          <button type="button" data-close-dialog aria-label="Tutup" style="font-size:18px;padding:4px 8px;">✕</button>
+        </div>
+        <p class="text-secondary" style="font-size:12px;">Resi <strong id="fail-modal-resi">-</strong> akan ditandai <strong>Gagal</strong> dan stok produk dikembalikan otomatis.</p>
+        <div class="note-chips">
+          <button type="button" class="note-chip" data-fail-chip="Penerima tidak berada di tempat">Penerima tidak di tempat</button>
+          <button type="button" class="note-chip" data-fail-chip="Alamat pengantaran tidak valid">Alamat tidak valid</button>
+          <button type="button" class="note-chip" data-fail-chip="Kendala operasional di lapangan">Kendala lapangan</button>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="fail-reason-input">Alasan Pengiriman Gagal</label>
+          <textarea class="form-textarea" id="fail-reason-input" rows="2" required placeholder="Tulis alasan singkat untuk catatan timeline..."></textarea>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+          <button type="button" class="btn btn-outline btn-sm" data-close-dialog style="border-color:var(--color-border-default);">Batal</button>
+          <button type="submit" class="btn btn-danger-soft btn-sm">Konfirmasi Gagal</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </div>
 

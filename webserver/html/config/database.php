@@ -1,12 +1,9 @@
 <?php
-/**
- * SendIn — Koneksi MariaDB via PDO (config/database.php)
- * Kredensial dibaca dari environment variable (sesuai webserver/docker-compose.yml), tanpa hardcode password.
- */
+// Koneksi MariaDB via PDO (kredensial dibaca dari environment variable container)
 
 declare(strict_types=1);
 
-// Seluruh waktu aplikasi memakai WIB agar konsisten dengan data di database
+// Pakai zona waktu WIB biar jam aplikasi dan database sama
 date_default_timezone_set('Asia/Jakarta');
 
 function getDB(): PDO {

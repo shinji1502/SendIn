@@ -1,7 +1,4 @@
-/* ==========================================================================
-   SendIn — Live MariaDB API Client & State Container (store.js)
-   Seluruh autentikasi dan mutasi data langsung ke /api.php (PDO Prepared Statements).
-   ========================================================================== */
+// Client API dan state lokal SendIn yang terhubung ke /api.php
 
 (function (global) {
   'use strict';
@@ -143,7 +140,7 @@
     return json;
   }
 
-  // Endpoint sesi (me) — dipakai oleh halaman privat sebelum merender data
+  // Cek sesi login aktif sebelum memuat halaman privat
   async function me() {
     try {
       const json = await apiJson('me');
@@ -180,6 +177,15 @@
   async function logout() {
     currentUser = null;
     return apiJson('logout', {});
+  }
+
+  async function updateProfile({ name, phone, oldPassword, newPassword }) {
+    return apiJson('update_profile', {
+      name,
+      phone,
+      oldPassword: oldPassword || '',
+      newPassword: newPassword || ''
+    });
   }
 
   async function refresh() {
@@ -314,10 +320,6 @@
     return apiJson('get_users');
   }
 
-  async function updateUserRole(id, role) {
-    return apiJson('update_user_role', { id, role });
-  }
-
   async function deleteUser(id) {
     return apiJson('delete_user', { id });
   }
@@ -331,6 +333,7 @@
     register,
     demoLogin,
     logout,
+    updateProfile,
     refresh,
     hasImage,
     formatRp,
@@ -354,7 +357,6 @@
     toggleProductActive,
     deleteProduct,
     getUsers,
-    updateUserRole,
     deleteUser
   };
   global.Store = global.SendInStore;

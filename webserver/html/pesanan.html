@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Daftar Pesanan Saya — SendIn</title>
+  <title>Daftar Pesanan Saya | SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -30,11 +30,14 @@
       <button type="button" class="filter-tab" data-order-tab="Gagal" data-label="Gagal">Gagal</button>
     </div>
 
-    <div id="orders-list" style="display:flex;flex-direction:column;gap:16px;" aria-live="polite"></div>
+    <div id="orders-list" style="display:flex;flex-direction:column;gap:16px;" aria-live="polite">
+      <div class="card" style="text-align:center;padding:32px;">
+        <p class="text-secondary">Memuat daftar pesanan Anda...</p>
+      </div>
+    </div>
   </div>
 </main>
 
-<!-- Modal Ubah Alamat (aktif hanya saat status Menunggu) -->
 <dialog id="edit-address-dialog" class="sendin-modal" aria-labelledby="edit-addr-title">
   <form id="edit-address-form" class="sendin-modal__inner">
     <div style="display:flex;justify-content:space-between;align-items:center;">

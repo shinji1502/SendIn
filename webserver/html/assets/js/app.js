@@ -1,7 +1,4 @@
-/* ==========================================================================
-   SendIn — Interactive Application Controller (app.js)
-   Menghubungkan seluruh 12 halaman .html murni ke backend /api.php (MariaDB).
-   ========================================================================== */
+// Controller utama halaman SendIn (menghubungkan UI .html ke /api.php)
 
 (function (global) {
   'use strict';
@@ -58,7 +55,7 @@
     const src = (raw.startsWith('/uploads/') || raw.startsWith('uploads/'))
       ? '/' + escapeHtml(raw.replace(/^\/+/, ''))
       : `/assets/images/${escapeHtml(raw)}`;
-    return `<img src="${src}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+    return `<img src="${src}" alt="${escapeHtml(alt)}" width="320" height="240" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
       <div class="img-fallback" style="display:none;">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="1.8"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
         <span>${escapeHtml(alt)}</span>
@@ -96,9 +93,48 @@
     });
   }
 
-  // =========================================================================
-  // [02] LOGIN / DAFTAR & AKUN DEMO (login.html)
-  // =========================================================================
+  // Modal alasan pengiriman gagal (pengganti prompt() bawaan browser)
+  function openFailModal(resi, onDone) {
+    const dlg = document.getElementById('fail-reason-modal');
+    const form = document.getElementById('fail-reason-form');
+    const input = document.getElementById('fail-reason-input');
+    const resiEl = document.getElementById('fail-modal-resi');
+    if (!dlg || !form || !input) return;
+
+    if (resiEl) resiEl.textContent = resi;
+    input.value = '';
+    dlg.querySelectorAll('[data-fail-chip]').forEach(chip => {
+      chip.classList.remove('is-active');
+      chip.onclick = () => {
+        input.value = chip.dataset.failChip;
+        dlg.querySelectorAll('[data-fail-chip]').forEach(c => c.classList.toggle('is-active', c === chip));
+      };
+    });
+
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const alasan = input.value.trim();
+      if (!alasan) {
+        showToast('Mohon isi alasan pengiriman gagal.');
+        return;
+      }
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        await Store.markOrderFailed(resi, alasan);
+        dlg.close();
+        if (typeof onDone === 'function') onDone();
+      } catch (err) {
+        showToast(err.message || 'Gagal melaporkan kendala pengiriman.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    dlg.showModal();
+  }
+
+  // Halaman login, daftar, dan tombol demo
   function initLoginPage() {
     const form = document.getElementById('auth-form');
     if (!form) return;
@@ -128,7 +164,7 @@
       modeInput.value = 'masuk';
       nameGroup.style.display = 'none';
       phoneGroup.style.display = 'none';
-      submitBtn.textContent = 'Masuk →';
+      submitBtn.textContent = 'Masuk';
       showError('');
     });
 
@@ -140,7 +176,7 @@
       modeInput.value = 'daftar';
       nameGroup.style.display = 'flex';
       phoneGroup.style.display = 'flex';
-      submitBtn.textContent = 'Daftar & Mulai Belanja →';
+      submitBtn.textContent = 'Daftar & Mulai Belanja';
       showError('');
     });
 
@@ -189,9 +225,7 @@
     }
   }
 
-  // =========================================================================
-  // [01] STOREFRONT HOME & CATALOG (index.html)
-  // =========================================================================
+  // Halaman beranda dan katalog produk UMKM
   function initStorefront() {
     const grid = document.getElementById('storefront-product-grid');
     if (!grid) return;
@@ -249,6 +283,14 @@
 
     function render() {
       const state = Store.load();
+      if (state.dbConnected === false) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:36px;">
+          <p class="h3">Gagal memuat katalog produk</p>
+          <p class="text-secondary" style="margin:6px 0 16px;">${escapeHtml(state.dbError || 'Koneksi database belum siap.')}</p>
+          <button type="button" class="btn btn-primary btn-sm" onclick="location.reload()">Muat Ulang</button>
+        </div>`;
+        return;
+      }
       const activeProducts = state.products.filter(p => p.active);
       renderCategories(activeProducts);
 
@@ -304,9 +346,7 @@
     global.addEventListener('sendin:state-change', render);
   }
 
-  // =========================================================================
-  // [03] PRODUCT DETAIL & AUTO-CHECKOUT (produk.html)
-  // =========================================================================
+  // Halaman detail produk dan checkout otomatis
   function initCheckout() {
     const form = document.getElementById('checkout-form');
     if (!form) return;
@@ -321,7 +361,7 @@
       return;
     }
 
-    document.title = `${product.name} — Checkout Otomatis SendIn`;
+    document.title = `${product.name} | Checkout Otomatis SendIn`;
     const bcCat = document.getElementById('prod-bc-cat');
     const bcName = document.getElementById('prod-bc-name');
     if (bcCat) bcCat.textContent = `${product.category} UMKM`;
@@ -456,12 +496,12 @@
         showToast('Maaf, stok produk ini sedang habis.');
         return;
       }
-      const buyerName = buyerNameInp?.value.trim() || 'Rina Wijaya';
-      const buyerPhone = buyerPhoneInp?.value.trim() || '0812-3456-7890';
-      const address = document.getElementById('dest-address')?.value.trim();
+      const buyerName = buyerNameInp?.value.trim() || '';
+      const buyerPhone = buyerPhoneInp?.value.trim() || '';
+      const address = document.getElementById('dest-address')?.value.trim() || '';
       const note = document.getElementById('dest-note')?.value.trim() || '';
-      if (!address) {
-        showToast('Mohon isi alamat tujuan pengantaran.');
+      if (!buyerName || !buyerPhone || !address) {
+        showToast('Mohon lengkapi nama penerima, nomor telepon, dan alamat tujuan.');
         return;
       }
       const desktopBtn = form.querySelector('button[type="submit"]');
@@ -502,9 +542,7 @@
     recalc();
   }
 
-  // =========================================================================
-  // [04] DAFTAR PESANAN SAYA (pesanan.html)
-  // =========================================================================
+  // Halaman daftar pesanan pembeli
   function initOrdersPage() {
     const listEl = document.getElementById('orders-list');
     if (!listEl) return;
@@ -540,7 +578,7 @@
         listEl.innerHTML = `<div class="card" style="text-align:center;padding:40px;">
           <p class="h3">Belum ada pesanan pada status ini</p>
           <p class="text-secondary" style="margin:6px 0 18px;">Jelajahi produk UMKM lokal Yogyakarta untuk mulai berbelanja.</p>
-          <a href="/index.html#katalog" class="btn btn-primary">Belanja Sekarang →</a>
+          <a href="/index.html#katalog" class="btn btn-primary">Belanja Sekarang</a>
         </div>`;
         return;
       }
@@ -586,7 +624,7 @@
                 <button type="button" class="btn btn-danger-soft btn-sm" data-cancel-ord="${escapeHtml(ord.resi)}">Batalkan Pesanan</button>
               ` : ''}
               ${!isDone && !isCanceled ? `
-                <a href="/lacak.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-sm">Lacak Kiriman →</a>
+                <a href="/lacak.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-sm">Lacak Kiriman</a>
               ` : ''}
               ${isDone ? `
                 <a href="/lacak.html?resi=${encodeURIComponent(ord.resi)}#bukti-foto" class="btn btn-secondary btn-sm">Lihat Foto Bukti Terima</a>
@@ -653,9 +691,7 @@
     global.addEventListener('focus', () => Store.refresh());
   }
 
-  // =========================================================================
-  // [05] PELACAKAN KIRIMAN REAL-TIME (lacak.html)
-  // =========================================================================
+  // Halaman pelacakan kiriman pembeli
   function initTrackingPage() {
     const root = document.getElementById('tracking-root');
     if (!root) return;
@@ -672,7 +708,7 @@
         root.innerHTML = `<div class="card" style="text-align:center;padding:40px;">
           <p class="h3">Belum ada kiriman untuk dilacak</p>
           <p class="text-secondary" style="margin:6px 0 18px;">Buat pesanan terlebih dahulu untuk memantau posisi kurir secara real-time.</p>
-          <a href="/index.html#katalog" class="btn btn-primary">Belanja Sekarang →</a>
+          <a href="/index.html#katalog" class="btn btn-primary">Belanja Sekarang</a>
         </div>`;
         return;
       }
@@ -687,7 +723,7 @@
       } else if (ord.status === 'Dibatalkan') {
         etaLabel = 'Pesanan dibatalkan sebelum dijemput kurir';
       } else if (ord.status === 'Gagal') {
-        etaLabel = 'Pengiriman gagal — lihat keterangan pada riwayat status';
+        etaLabel = 'Pengiriman gagal, lihat keterangan pada riwayat status';
       }
       document.getElementById('track-eta-text').textContent = etaLabel;
 
@@ -711,6 +747,28 @@
       document.getElementById('track-courier-info').textContent = `Kurir: ${ord.courierName} • ${ord.courierVehicle}`;
       document.getElementById('track-route-info').textContent = `${ord.storeName} → ${ord.destAddress} • Ongkir ${Store.formatRp(ord.shippingFee)}`;
       document.getElementById('track-resi-value').textContent = ord.resi;
+
+      // Mini-map rute pengantaran pembeli (OpenStreetMap + pin toko, kurir, rumah)
+      const mapMeta = document.getElementById('track-map-meta');
+      if (mapMeta) {
+        const estMin = Math.max(8, Math.round((Number(ord.distanceKm) || 4) * 3.3));
+        mapMeta.textContent = `${Store.formatKm(ord.distanceKm)} • Estimasi ${estMin} menit`;
+      }
+      if (document.getElementById('buyer-track-map') && global.SendInMap) {
+        const showCourierPin = ord.status === 'Dijemput' || ord.status === 'Sedang Menuju Alamat Anda';
+        global.SendInMap.initRouteMap('buyer-track-map', {
+          storeCoords: ord.storeCoords,
+          destCoords: ord.destCoords,
+          storeLabel: `UMKM: ${ord.storeName}`,
+          storeAddress: ord.storeAddress,
+          destLabel: 'Alamat Anda',
+          destAddress: ord.destAddress,
+          courierLabel: ord.courierName,
+          courierVehicle: ord.courierVehicle,
+          showCourier: showCourierPin,
+          distanceKm: ord.distanceKm
+        });
+      }
 
       const tl = document.getElementById('track-timeline');
       tl.innerHTML = ord.timeline.map((row, idx) => `
@@ -753,29 +811,24 @@
       showToast(`Nomor resi ${val} disalin.`);
     });
 
-    document.getElementById('track-refresh-btn')?.addEventListener('click', async () => {
-      await Store.refresh();
-      showToast('Status kiriman terbaru dimuat.');
-    });
-
     render();
     global.addEventListener('sendin:state-change', render);
     global.addEventListener('focus', () => Store.refresh());
   }
 
-  // =========================================================================
-  // [06] PORTAL KURIR — BERANDA TUGAS (kurir/index.html)
-  // =========================================================================
+  // Halaman beranda tugas dan riwayat kurir
   function initKurirHome() {
     const grid = document.getElementById('kurir-tasks-grid');
     if (!grid) return;
+
+    let activeTab = 'aktif';
 
     function syncOnlineBtn() {
       const state = Store.load();
       document.querySelectorAll('[data-online-toggle]').forEach(btn => {
         btn.classList.toggle('is-offline', !state.courierOnline);
         const lbl = btn.querySelector('[data-online-label]');
-        if (lbl) lbl.textContent = state.courierOnline ? 'Siap Terima Tugas (Online)' : 'Sedang Istirahat (Offline)';
+        if (lbl) lbl.textContent = state.courierOnline ? 'Online' : 'Offline';
       });
     }
 
@@ -792,10 +845,86 @@
       }
 
       const activeTasks = state.orders.filter(o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal');
+      const historyTasks = state.orders.filter(o => o.status === 'Pesanan Tiba' || o.status === 'Gagal');
       const doneToday = state.orders.filter(o => o.status === 'Pesanan Tiba').length;
 
       document.querySelectorAll('[data-kpi-active]').forEach(el => { el.textContent = `${activeTasks.length} Paket`; });
       document.querySelectorAll('[data-kpi-done]').forEach(el => { el.textContent = `${doneToday} Paket`; });
+
+      // Update label & status tab Tugas Aktif / Riwayat Tugas
+      const tabCounts = { aktif: activeTasks.length, riwayat: historyTasks.length };
+      document.querySelectorAll('[data-kurir-tab]').forEach(btn => {
+        const key = btn.dataset.kurirTab;
+        const base = btn.dataset.label || key;
+        btn.textContent = `${base} (${tabCounts[key] ?? 0})`;
+        btn.classList.toggle('is-active', key === activeTab);
+      });
+
+      const headingEl = document.getElementById('kurir-section-heading');
+      const subEl = document.getElementById('kurir-section-sub');
+      if (headingEl) {
+        headingEl.textContent = activeTab === 'riwayat'
+          ? 'Riwayat Tugas Selesai & Gagal'
+          : 'Tugas Auto-Assigned (Urutan Rute Terdekat)';
+      }
+      if (subEl) {
+        subEl.textContent = activeTab === 'riwayat'
+          ? 'Catatan pengiriman yang telah selesai atau dilaporkan gagal'
+          : 'Diurutkan otomatis (estimasi rute)';
+      }
+
+      if (activeTab === 'riwayat') {
+        if (!historyTasks.length) {
+          grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:40px;">
+            <p class="h3">Belum ada riwayat tugas</p>
+            <p class="text-secondary" style="margin-top:6px;">Pesanan yang sudah tiba atau dilaporkan gagal akan tampil di sini.</p>
+          </div>`;
+          return;
+        }
+
+        grid.innerHTML = historyTasks.map(ord => {
+          const isDone = ord.status === 'Pesanan Tiba';
+          const infoText = isDone
+            ? `${ord.podTimestamp || ord.date} • ${ord.podNote || 'Diterima langsung oleh penerima'}`
+            : (ord.timeline?.[0]?.desc || 'Pengiriman dilaporkan gagal');
+          return `<article class="task-card">
+            <div class="order-card__head">
+              <div>
+                <div class="h3" style="font-size:17px;">${escapeHtml(ord.resi)}</div>
+                <div class="text-secondary" style="font-size:12px;">${escapeHtml(ord.date)} • ${Store.formatKm(ord.distanceKm)} • ${Store.formatKg(ord.weightGram)}</div>
+              </div>
+              <span class="status-badge ${Store.statusBadgeClass(ord.status)}">${escapeHtml(ord.status)}</span>
+            </div>
+            <div class="route-inset">
+              <div class="route-point">
+                <span class="route-point__dot route-point__dot--pickup"></span>
+                <div>
+                  <div style="font-weight:600;font-size:13px;">Jemput: ${escapeHtml(ord.storeName)} (UMKM)</div>
+                  <div class="text-secondary" style="font-size:12px;">${escapeHtml(ord.storeAddress)}</div>
+                </div>
+              </div>
+              <div class="route-point">
+                <span class="route-point__dot route-point__dot--drop"></span>
+                <div>
+                  <div style="font-weight:600;font-size:13px;">Antar: ${escapeHtml(ord.buyerName)} (Pembeli)</div>
+                  <div class="text-secondary" style="font-size:12px;">${escapeHtml(ord.destAddress)}</div>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <div class="mini-prod-thumb">${productImageHtml(ord.productImage, ord.productName)}</div>
+                <span style="font-weight:500;">${ord.qty}× ${escapeHtml(ord.productName)} (${ord.weightGram}g)</span>
+              </div>
+              <strong class="text-accent" style="flex-shrink:0;">Ongkir ${Store.formatRp(ord.shippingFee)}</strong>
+            </div>
+            <div style="background:var(--color-bg-surface);padding:10px 12px;border-radius:10px;font-size:12px;" class="text-secondary">
+              ${isDone ? '✓ ' : '⚠ '}${escapeHtml(infoText)}
+            </div>
+          </article>`;
+        }).join('');
+        return;
+      }
 
       if (!activeTasks.length) {
         grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;padding:40px;">
@@ -809,11 +938,11 @@
         const isFirst = idx === 0;
         let ctaHtml = '';
         if (ord.status === 'Menunggu') {
-          ctaHtml = `<button type="button" class="btn btn-secondary btn-full" data-kurir-step="Dijemput" data-resi="${escapeHtml(ord.resi)}">Mulai Jemput di Gerai UMKM →</button>`;
+          ctaHtml = `<button type="button" class="btn btn-secondary btn-full" data-kurir-step="Dijemput" data-resi="${escapeHtml(ord.resi)}">Mulai Jemput di Gerai UMKM</button>`;
         } else if (ord.status === 'Dijemput') {
-          ctaHtml = `<button type="button" class="btn btn-primary btn-full" data-kurir-step="Sedang Menuju Alamat Anda" data-resi="${escapeHtml(ord.resi)}">Konfirmasi: Sedang Menuju Alamat Anda →</button>`;
+          ctaHtml = `<button type="button" class="btn btn-primary btn-full" data-kurir-step="Sedang Menuju Alamat Anda" data-resi="${escapeHtml(ord.resi)}">Konfirmasi: Sedang Menuju Alamat Anda</button>`;
         } else {
-          ctaHtml = `<a href="/kurir/rute.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-full">Buka Peta Rute &amp; Selesaikan →</a>`;
+          ctaHtml = `<a href="/kurir/rute.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-primary btn-full">Buka Peta Rute &amp; Selesaikan</a>`;
         }
 
         return `<article class="task-card ${isFirst ? 'task-card--priority' : ''}">
@@ -847,10 +976,7 @@
             </div>
             <strong class="text-accent" style="flex-shrink:0;">Ongkir ${Store.formatRp(ord.shippingFee)}</strong>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${ctaHtml}
-            <a href="/kurir/rute.html?resi=${encodeURIComponent(ord.resi)}" class="btn btn-outline btn-full btn-sm">Lihat Detail &amp; Peta Rute</a>
-          </div>
+          <div>${ctaHtml}</div>
         </article>`;
       }).join('');
 
@@ -877,6 +1003,13 @@
       });
     }
 
+    document.querySelectorAll('[data-kurir-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTab = btn.dataset.kurirTab;
+        render();
+      });
+    });
+
     document.querySelectorAll('[data-online-toggle]').forEach(btn => {
       btn.addEventListener('click', async () => {
         try {
@@ -894,9 +1027,7 @@
     global.addEventListener('focus', () => Store.refresh());
   }
 
-  // =========================================================================
-  // [07] PORTAL KURIR — DETAIL PENGANTARAN & PETA RUTE (kurir/rute.html)
-  // =========================================================================
+  // Halaman detail rute pengantaran kurir
   function initKurirRute() {
     const mapEl = document.getElementById('kurir-route-map');
     if (!mapEl) return;
@@ -978,23 +1109,16 @@
 
       if (failBtn) {
         failBtn.style.display = isActive ? 'inline-flex' : 'none';
-        failBtn.onclick = async () => {
-          const alasan = prompt('Masukkan alasan pengiriman gagal (mis. penerima tidak di tempat / alamat tidak ditemukan):');
-          if (alasan === null) return;
-          failBtn.disabled = true;
-          try {
-            await Store.markOrderFailed(fresh.resi, alasan.trim() || 'Kendala di lokasi penerima');
+        failBtn.onclick = () => {
+          openFailModal(fresh.resi, () => {
             showToast(`Pengiriman ${fresh.resi} ditandai Gagal.`);
-            setTimeout(() => { global.location.href = '/kurir/index.html'; }, 500);
-          } catch (err) {
-            showToast(err.message || 'Gagal melaporkan kendala pengiriman.');
-            failBtn.disabled = false;
-          }
+            setTimeout(() => { global.location.href = '/kurir/index.html'; }, 450);
+          });
         };
       }
 
       if (fresh.status === 'Menunggu' || fresh.status === 'Dijemput') {
-        ctaBtn.textContent = 'Konfirmasi: Sedang Menuju Alamat Anda →';
+        ctaBtn.textContent = 'Konfirmasi: Sedang Menuju Alamat Anda';
         ctaBtn.onclick = async () => {
           ctaBtn.disabled = true;
           try {
@@ -1008,7 +1132,7 @@
           }
         };
       } else if (fresh.status === 'Sedang Menuju Alamat Anda') {
-        ctaBtn.textContent = 'Tiba di Lokasi & Foto Bukti →';
+        ctaBtn.textContent = 'Tiba di Lokasi & Foto Bukti';
         ctaBtn.onclick = () => {
           global.location.href = `/kurir/bukti.html?resi=${encodeURIComponent(fresh.resi)}`;
         };
@@ -1036,9 +1160,7 @@
     });
   }
 
-  // =========================================================================
-  // [08] PORTAL KURIR — UNGGAH FOTO BUKTI TERIMA (kurir/bukti.html, PHOTO ONLY)
-  // =========================================================================
+  // Halaman unggah foto bukti serah terima kurir
   function initKurirBukti() {
     const fileInp = document.getElementById('pod-file-input');
     if (!fileInp) return;
@@ -1172,9 +1294,7 @@
     });
   }
 
-  // =========================================================================
-  // [09] ADMIN DASHBOARD SLA (admin/index.html)
-  // =========================================================================
+  // Halaman dashboard SLA admin
   function initAdminDashboard() {
     const tbl = document.getElementById('admin-recent-tbody');
     if (!tbl) return;
@@ -1202,7 +1322,7 @@
 
       const onTime = kpis.onTimePct;
       const kpiOnTime = document.getElementById('kpi-ontime-pct');
-      if (kpiOnTime) kpiOnTime.textContent = (onTime === null || onTime === undefined) ? '—' : `${Number(onTime).toFixed(1).replace('.', ',')}%`;
+      if (kpiOnTime) kpiOnTime.textContent = (onTime === null || onTime === undefined) ? '-' : `${Number(onTime).toFixed(1).replace('.', ',')}%`;
       setPill(
         document.getElementById('kpi-ontime-pill'),
         (onTime === null || onTime === undefined) ? 'Belum ada pengiriman selesai' : (onTime >= 95 ? 'Target ≥95% ✓' : 'Di bawah target 95%'),
@@ -1290,9 +1410,7 @@
     global.addEventListener('focus', () => Store.refresh());
   }
 
-  // =========================================================================
-  // [10] ADMIN PANTAU PENGIRIMAN (admin/pantau.html)
-  // =========================================================================
+  // Halaman pantau pengiriman admin
   function initAdminPantau() {
     const listEl = document.getElementById('pantau-order-list');
     if (!listEl) return;
@@ -1343,24 +1461,16 @@
         : 'Menunggu kurir mengunggah foto bukti terima saat paket sampai (Foto saja tanpa tanda tangan).';
       document.getElementById('pantau-pod-tag').textContent = ord.status === 'Pesanan Tiba' ? 'Terverifikasi Sistem ✓' : 'Menunggu Bukti Foto';
 
-      // Tombol admin untuk menandai pesanan aktif sebagai Gagal/Sengketa
+      // Tombol admin untuk menandai pesanan aktif sebagai Gagal/Sengketa lewat modal SendIn
       const adminFailBtn = document.getElementById('pantau-fail-btn');
       if (adminFailBtn) {
         const isActive = ord.status === 'Menunggu' || ord.status === 'Dijemput' || ord.status === 'Sedang Menuju Alamat Anda';
         adminFailBtn.style.display = isActive ? 'inline-flex' : 'none';
-        adminFailBtn.onclick = async () => {
-          const alasan = prompt(`Tandai resi ${ord.resi} sebagai Gagal? Tulis alasannya:`);
-          if (alasan === null) return;
-          adminFailBtn.disabled = true;
-          try {
-            await Store.markOrderFailed(ord.resi, alasan.trim() || 'Ditutup sebagai gagal oleh Admin');
+        adminFailBtn.onclick = () => {
+          openFailModal(ord.resi, () => {
             showToast(`Pesanan ${ord.resi} ditandai Gagal.`);
             render();
-          } catch (err) {
-            showToast(err.message || 'Gagal mengubah status pesanan.');
-          } finally {
-            adminFailBtn.disabled = false;
-          }
+          });
         };
       }
     }
@@ -1422,9 +1532,7 @@
     global.addEventListener('focus', () => Store.refresh());
   }
 
-  // =========================================================================
-  // [11] ADMIN MANAJEMEN KURIR & TARIF OTOMATIS (admin/kurir-tarif.html)
-  // =========================================================================
+  // Halaman manajemen kurir dan tarif admin
   function initAdminKurirTarif() {
     const tbody = document.getElementById('admin-couriers-tbody');
     if (!tbody) return;
@@ -1557,9 +1665,7 @@
     updateSim();
   }
 
-  // =========================================================================
-  // [12] ADMIN KELOLA PRODUK KATALOG UMKM (admin/produk.html)
-  // =========================================================================
+  // Halaman kelola produk katalog admin
   function initAdminProducts() {
     const tbody = document.getElementById('admin-products-tbody');
     if (!tbody) return;
@@ -1628,6 +1734,10 @@
           document.getElementById('prod-modal-title').textContent = 'Edit Produk UMKM';
           document.getElementById('p-id').value = p.id;
           document.getElementById('p-name').value = p.name;
+          const storeInp = document.getElementById('p-store');
+          const storeAddrInp = document.getElementById('p-store-address');
+          if (storeInp) storeInp.value = p.store || '';
+          if (storeAddrInp) storeAddrInp.value = p.store_address || '';
           document.getElementById('p-cat').value = p.category;
           document.getElementById('p-price').value = p.price;
           document.getElementById('p-weight').value = p.weight_gram;
@@ -1685,6 +1795,8 @@
         await Store.saveProduct({
           id: document.getElementById('p-id').value ? Number(document.getElementById('p-id').value) : null,
           name: document.getElementById('p-name').value.trim(),
+          store: document.getElementById('p-store')?.value.trim() || 'UMKM Mitra SendIn',
+          store_address: document.getElementById('p-store-address')?.value.trim() || 'Jl. Kaliurang Km 5, Sleman',
           category: document.getElementById('p-cat').value,
           price: Number(document.getElementById('p-price').value) || 0,
           weight_gram: Number(document.getElementById('p-weight').value) || 250,
@@ -1723,9 +1835,7 @@
     }
   }
 
-  // =========================================================================
-  // [13] ADMIN MODERASI AKUN (admin/akun.html)
-  // =========================================================================
+  // Halaman moderasi akun admin
   async function initAdminAkun() {
     const tbody = document.getElementById('admin-akun-tbody');
     if (!tbody) return;
@@ -1792,14 +1902,7 @@
         const isSelf = Number(u.id) === currentAdminId;
         const aksiHtml = isSelf
           ? `<span class="text-secondary" style="font-size:12px;">Akun Anda</span>`
-          : `<div style="display:flex;align-items:center;gap:6px;">
-              <select class="form-select" style="padding:5px 8px;font-size:12px;width:auto;" data-change-role="${u.id}" aria-label="Ubah peran ${escapeHtml(u.name)}">
-                <option value="pembeli" ${u.role === 'pembeli' ? 'selected' : ''}>Pembeli</option>
-                <option value="kurir" ${u.role === 'kurir' ? 'selected' : ''}>Kurir</option>
-                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
-              </select>
-              <button type="button" class="btn btn-danger-soft btn-sm" data-delete-user="${u.id}" data-user-name="${escapeHtml(u.name)}">Hapus</button>
-            </div>`;
+          : `<button type="button" class="btn btn-danger-soft btn-sm" data-delete-user="${u.id}" data-user-name="${escapeHtml(u.name)}">Hapus</button>`;
         return `<tr>
           <td>
             <div style="display:flex;align-items:center;gap:10px;">
@@ -1813,31 +1916,13 @@
           <td>${escapeHtml(u.email)}</td>
           <td><span class="kpi-pill" style="${roleBadgeStyle(u.role)}">${escapeHtml(u.roleLabel)}</span></td>
           <td>
-            <div>${escapeHtml(u.phone || '—')}</div>
+            <div>${escapeHtml(u.phone || '-')}</div>
             ${u.extraInfo ? `<div class="text-secondary" style="font-size:11px;">${escapeHtml(u.extraInfo)}</div>` : ''}
           </td>
           <td class="text-secondary" style="white-space:nowrap;">${escapeHtml(u.registeredText)}</td>
           <td>${aksiHtml}</td>
         </tr>`;
       }).join('');
-
-      // Ubah peran akun
-      tbody.querySelectorAll('[data-change-role]').forEach(sel => {
-        sel.addEventListener('change', async () => {
-          const uid = Number(sel.dataset.changeRole);
-          const nextRole = sel.value;
-          sel.disabled = true;
-          try {
-            const res = await Store.updateUserRole(uid, nextRole);
-            applySummary(res);
-            render();
-            showToast('Peran akun berhasil diperbarui.');
-          } catch (err) {
-            showToast(err.message || 'Gagal mengubah peran akun.');
-            render();
-          }
-        });
-      });
 
       // Hapus akun
       tbody.querySelectorAll('[data-delete-user]').forEach(btn => {

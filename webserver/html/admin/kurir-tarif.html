@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Manajemen Kurir &amp; Pengaturan Tarif — Admin SendIn</title>
+  <title>Manajemen Kurir &amp; Pengaturan Tarif | Admin SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -26,13 +26,11 @@
       <button type="button" id="add-courier-btn" class="btn btn-primary">+ Tambah Kurir</button>
     </div>
 
-    <!-- Navigasi 2 Tab -->
     <div style="display:inline-flex;gap:6px;padding:5px;background:var(--color-bg-canvas);border:1px solid var(--color-border-default);border-radius:12px;align-self:flex-start;">
       <button type="button" class="filter-tab is-active" data-kt-tab="armada" style="border:none;">Armada &amp; Kurir Mitra</button>
       <button type="button" class="filter-tab" data-kt-tab="tarif" style="border:none;">Pengaturan Tarif Otomatis</button>
     </div>
 
-    <!-- Tab 1: Armada & Kurir Mitra -->
     <section class="card" data-kt-panel="armada">
       <div class="table-wrap">
         <table class="data-table">
@@ -45,12 +43,13 @@
               <th>Ketersediaan (Klik ubah)</th>
             </tr>
           </thead>
-          <tbody id="admin-couriers-tbody"></tbody>
+          <tbody id="admin-couriers-tbody">
+            <tr><td colspan="5" class="text-secondary" style="text-align:center;padding:24px;">Memuat data kurir mitra...</td></tr>
+          </tbody>
         </table>
       </div>
     </section>
 
-    <!-- Tab 2: Pengaturan Tarif Otomatis + Simulator -->
     <section data-kt-panel="tarif" style="display:none;">
       <div class="tarif-grid">
         <form id="tariff-form" class="card" style="display:flex;flex-direction:column;gap:16px;">
@@ -60,17 +59,17 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="t-base">Tarif Dasar (0 – 2 km pertama) — Rp</label>
+            <label class="form-label" for="t-base">Tarif Dasar (0 - 2 km pertama, Rp)</label>
             <input class="form-input" id="t-base" type="number" min="0" step="100" value="4300" required>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="t-per-km">Tarif per Kilometer (per_km_fee) — Rp/km</label>
+            <label class="form-label" for="t-per-km">Tarif per Kilometer (Rp/km)</label>
             <input class="form-input" id="t-per-km" type="number" min="0" step="100" value="2000" required>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="t-per-kg">Tarif per Kilogram (per_kg_fee) — Rp/kg</label>
+            <label class="form-label" for="t-per-kg">Tarif per Kilogram (Rp/kg)</label>
             <input class="form-input" id="t-per-kg" type="number" min="0" step="100" value="1000" required>
           </div>
 
@@ -115,21 +114,20 @@
       </div>
     </section>
 
-    <!-- Modal Tambah / Edit Kurir -->
     <dialog id="courier-modal" class="sendin-modal" aria-labelledby="courier-modal-title">
       <form id="courier-form" class="sendin-modal__inner">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <h2 id="courier-modal-title" class="h3">Tambah Kurir Mitra</h2>
-          <button type="button" data-close-dialog style="font-size:18px;padding:4px 8px;">✕</button>
+          <button type="button" data-close-dialog aria-label="Tutup" style="font-size:18px;padding:4px 8px;">✕</button>
         </div>
         <input type="hidden" id="c-id">
         <div class="form-group">
           <label class="form-label" for="c-name">Nama Kurir</label>
-          <input class="form-input" id="c-name" required placeholder="Contoh: Hendra Wijaya">
+          <input class="form-input" id="c-name" required placeholder="Nama lengkap kurir">
         </div>
         <div class="form-group">
           <label class="form-label" for="c-vehicle">Kendaraan &amp; Plat Nomor</label>
-          <input class="form-input" id="c-vehicle" required placeholder="Honda Beat • AB 1234 CD">
+          <input class="form-input" id="c-vehicle" required placeholder="Contoh: Motor Matic • AB 1234 XY">
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div class="form-group">

@@ -1,17 +1,14 @@
 <?php
-/**
- * SendIn — Repository & logika bisnis MariaDB (Pure PHP 8+ PDO).
- * Semua query memakai prepared statement; operasi multi-tabel memakai transaksi.
- */
+// Kumpulan query MariaDB (PDO prepared statements) untuk aplikasi SendIn
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
 
-/** Dilempar saat akun login mencoba mengubah data milik akun lain (jadi HTTP 403). */
+// Dipakai saat akun mencoba ubah data milik akun lain (jadi HTTP 403)
 class SendinForbiddenException extends RuntimeException {}
 
-/** Pengiriman dianggap tepat waktu bila foto bukti diunggah maksimal sekian menit setelah pesanan dibuat. */
+// Batas waktu tepat waktu SLA dalam menit
 const SENDIN_SLA_MENIT = 120;
 
 function sendin_status_to_ui(string $dbStatus): string {
@@ -78,7 +75,7 @@ function sendin_format_pod_ts(?string $datetime): ?string {
     return date('d', $ts) . ' ' . sendin_bulan_id((int)date('n', $ts)) . ' ' . date('Y', $ts) . ' • ' . date('H:i', $ts) . ' WIB';
 }
 
-/** Jarak jalan perkiraan (Haversine x 1,22) — rumus sama dengan SendInMap.calcDistanceKm di map.js. */
+// Perkiraan jarak jalan (Haversine x 1,22), disamakan dengan map.js
 function sendin_distance_km(float $lat1, float $lng1, float $lat2, float $lng2): float {
     $dLat = deg2rad($lat2 - $lat1);
     $dLng = deg2rad($lng2 - $lng1);
@@ -474,10 +471,7 @@ function sendin_repo_bootstrap(PDO $pdo, ?array $user = null): array {
     ];
 }
 
-/**
- * Checkout (tanpa payment gateway/COD): hitung ongkir dari tabel tarif, kurangi stok,
- * dan tugaskan otomatis kurir online terdekat — semua dalam satu transaksi.
- */
+// Buat pesanan baru: hitung ongkir, kurangi stok, dan pilih kurir online terdekat dalam satu transaksi
 function sendin_repo_create_order(PDO $pdo, array $input, array $user): array {
     $productId = (int)($input['productId'] ?? 0);
     $qty = max(1, (int)($input['qty'] ?? 1));
@@ -929,6 +923,8 @@ function sendin_repo_save_product(PDO $pdo, array $data): array {
     $id = !empty($data['id']) ? (int)$data['id'] : null;
     $name = trim((string)($data['name'] ?? ''));
     $category = trim((string)($data['category'] ?? 'Kuliner'));
+    $storeName = trim((string)($data['store'] ?? '')) ?: 'UMKM Mitra SendIn';
+    $storeAddress = trim((string)($data['store_address'] ?? '')) ?: 'Jl. Kaliurang Km 5, Sleman';
     $price = max(0, (int)($data['price'] ?? 0));
     $weight = max(50, (int)($data['weight_gram'] ?? $data['weight_grams'] ?? 250));
     $stock = max(0, (int)($data['stock'] ?? 10));
@@ -946,14 +942,14 @@ function sendin_repo_save_product(PDO $pdo, array $data): array {
 
     if ($id) {
         $pdo->prepare(
-            'UPDATE products SET name = ?, category = ?, price = ?, weight_grams = ?, stock = ?, image_file = ?, description = ? WHERE id = ?'
-        )->execute([$name, $category, $price, $weight, $stock, $image, $desc, $id]);
+            'UPDATE products SET store_name = ?, store_address = ?, name = ?, category = ?, price = ?, weight_grams = ?, stock = ?, image_file = ?, description = ? WHERE id = ?'
+        )->execute([$storeName, $storeAddress, $name, $category, $price, $weight, $stock, $image, $desc, $id]);
     } else {
         $pdo->prepare(
             'INSERT INTO products (store_name, store_address, store_lat, store_lng, category, name, description, price, weight_grams, stock, rating, image_file, is_active)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
         )->execute([
-            'UMKM Mitra SendIn', 'Jl. Kaliurang Km 5, Sleman', -7.7525, 110.3822,
+            $storeName, $storeAddress, -7.7525, 110.3822,
             $category, $name, $desc, $price, $weight, $stock, 4.9, $image,
         ]);
     }
@@ -1024,7 +1020,7 @@ function sendin_repo_get_users_moderation(PDO $pdo): array {
         $ts = !empty($r['created_at']) ? strtotime((string)$r['created_at']) : false;
         $registeredText = $ts
             ? date('d', $ts) . ' ' . sendin_bulan_id((int)date('n', $ts)) . ' ' . date('Y', $ts) . ' • ' . date('H:i', $ts) . ' WIB'
-            : '—';
+            : '-';
 
         $users[] = [
             'id'             => (int)$r['id'],
@@ -1049,48 +1045,50 @@ function sendin_repo_get_users_moderation(PDO $pdo): array {
     ];
 }
 
-/** Ubah peran (role) akun oleh admin. Admin tidak boleh mengubah perannya sendiri. */
-function sendin_repo_update_user_role(PDO $pdo, int $targetId, string $newRole, int $adminId): array {
-    $newRole = strtolower(trim($newRole));
-    if (!in_array($newRole, ['pembeli', 'kurir', 'admin'], true)) {
-        throw new InvalidArgumentException('Peran akun tidak valid.');
-    }
-    if ($targetId <= 0) {
-        throw new InvalidArgumentException('ID akun tidak valid.');
-    }
-    if ($targetId === $adminId) {
-        throw new InvalidArgumentException('Anda tidak dapat mengubah peran akun yang sedang digunakan.');
-    }
-
-    $chk = $pdo->prepare('SELECT id FROM users WHERE id = ? LIMIT 1');
-    $chk->execute([$targetId]);
-    if (!$chk->fetch()) {
-        throw new RuntimeException('Akun pengguna tidak ditemukan.');
+/** Ubah profil (nama, no HP) dan/atau ganti kata sandi akun sendiri. */
+function sendin_repo_update_profile(
+    PDO $pdo,
+    int $userId,
+    string $name,
+    string $phone,
+    string $oldPassword = '',
+    string $newPassword = ''
+): array {
+    $name = trim($name);
+    $phone = trim($phone);
+    if ($name === '') {
+        throw new InvalidArgumentException('Nama lengkap tidak boleh kosong.');
     }
 
-    $pdo->beginTransaction();
-    try {
-        $pdo->prepare('UPDATE users SET role = ? WHERE id = ?')->execute([$newRole, $targetId]);
+    $stmt = $pdo->prepare('SELECT id, name, email, phone, role, password_hash FROM users WHERE id = ? LIMIT 1');
+    $stmt->execute([$userId]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        throw new RuntimeException('Akun tidak ditemukan.');
+    }
 
-        // Jika dijadikan kurir dan belum punya data armada, buatkan baris dasar di tabel couriers
-        if ($newRole === 'kurir') {
-            $cStmt = $pdo->prepare('SELECT id FROM couriers WHERE user_id = ? LIMIT 1');
-            $cStmt->execute([$targetId]);
-            if (!$cStmt->fetch()) {
-                $plate = 'AB ' . random_int(1000, 9999) . ' XY';
-                $pdo->prepare(
-                    "INSERT INTO couriers (user_id, vehicle_name, plate_number, capacity_kg, area, lat, lng, is_online, status)
-                     VALUES (?, 'Motor Matic', ?, 20, 'Sleman', -7.7720, 110.3760, 1, 'tersedia')"
-                )->execute([$targetId, $plate]);
-            }
+    if ($newPassword !== '') {
+        if ($oldPassword === '' || !password_verify($oldPassword, (string)$row['password_hash'])) {
+            throw new InvalidArgumentException('Kata sandi lama tidak cocok.');
         }
-        $pdo->commit();
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        throw $e;
+        if (strlen($newPassword) < 4) {
+            throw new InvalidArgumentException('Kata sandi baru minimal 4 karakter.');
+        }
+        $newHash = password_hash($newPassword, PASSWORD_BCRYPT);
+        $pdo->prepare('UPDATE users SET name = ?, phone = ?, password_hash = ? WHERE id = ?')
+            ->execute([$name, $phone, $newHash, $userId]);
+    } else {
+        $pdo->prepare('UPDATE users SET name = ?, phone = ? WHERE id = ?')
+            ->execute([$name, $phone, $userId]);
     }
 
-    return sendin_repo_get_users_moderation($pdo);
+    return [
+        'id'    => (int)$row['id'],
+        'name'  => $name,
+        'email' => (string)$row['email'],
+        'phone' => $phone,
+        'role'  => (string)$row['role'],
+    ];
 }
 
 /** Hapus akun oleh admin (hanya jika tidak sedang dipakai dan belum punya riwayat pesanan). */

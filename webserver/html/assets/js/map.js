@@ -1,10 +1,4 @@
-/* ==========================================================================
-   SendIn — OpenStreetMap / Leaflet Map Engine (map.js)
-   Custom 40x40px SVG Pins matching Figma SendIn/MapPin:
-   - TokoUMKM (Jet Black + White Border + Storefront)
-   - KurirMotor (Electric Lime + Jet Black Border + Motorcycle)
-   - RumahPembeli (Jet Black + Electric Lime Border + Home)
-   ========================================================================== */
+// Helper peta Leaflet + OpenStreetMap dan ikon pin kustom
 
 (function (global) {
   'use strict';
@@ -46,7 +40,7 @@
     });
   }
 
-  // Haversine road-adjusted distance (km)
+  // Hitung jarak antar dua koordinat (dikali 1,22 sebagai perkiraan jalan kota)
   function calcDistanceKm(a, b) {
     const toRad = d => (d * Math.PI) / 180;
     const R = 6371;
@@ -56,11 +50,9 @@
     const lat2 = toRad(b[0]);
     const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
     const straight = 2 * R * Math.asin(Math.sqrt(h));
-    // Road detour factor ~1.22x for Yogyakarta city streets
     return Math.max(0.8, Number((straight * 1.22).toFixed(1)));
   }
 
-  // Build crisp urban route waypoints between pickup and dropoff
   function buildRoutePoints(start, end) {
     const mid1 = [start[0] + (end[0] - start[0]) * 0.48, start[1]];
     const mid2 = [start[0] + (end[0] - start[0]) * 0.48, end[1]];
@@ -88,14 +80,14 @@
       return null;
     }
 
-    // Destroy prior Leaflet instance if re-rendering (e.g. Admin Pantau selection switch)
+    // Hapus instance peta lama sebelum render ulang di wadah yang sama
     if (el._sendinMap) {
       el._sendinMap.remove();
       el._sendinMap = null;
     }
 
-    const start = opts.storeCoords || [-7.7926, 110.3658]; // Jl. Malioboro
-    let end = opts.destCoords || [-7.7595, 110.3765];      // Jl. Pogung Baru
+    const start = opts.storeCoords || [-7.7926, 110.3658];
+    let end = opts.destCoords || [-7.7595, 110.3765];
 
     const map = global.L.map(el, {
       zoomControl: opts.zoomControl !== false,

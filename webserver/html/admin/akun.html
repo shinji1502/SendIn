@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Moderasi Akun — Admin SendIn</title>
+  <title>Moderasi Akun | Admin SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -26,7 +26,6 @@
       <span class="kpi-pill kpi-pill--soft" id="akun-sync-badge">Data Live MariaDB</span>
     </div>
 
-    <!-- 4 Bento KPI Cards Ringkasan Akun -->
     <section class="bento-kpi-grid" aria-label="Ringkasan Jumlah Akun Terdaftar">
       <article class="kpi-card kpi-card--dark">
         <span style="font-size:13px;color:var(--color-text-muted);">Total Akun Terdaftar</span>
@@ -53,9 +52,8 @@
       </article>
     </section>
 
-    <!-- Filter Peran & Pencarian Nama / Email -->
     <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
-      <input class="form-input" id="admin-akun-search" type="search" placeholder="Cari berdasarkan nama atau email akun..." style="max-width:360px;background:var(--color-bg-canvas);">
+      <input class="form-input" id="admin-akun-search" type="search" placeholder="Cari berdasarkan nama atau email akun..." aria-label="Cari akun" style="max-width:360px;background:var(--color-bg-canvas);">
       <div class="filter-tabs" role="tablist" aria-label="Filter Peran Akun">
         <button type="button" class="filter-tab is-active" data-akun-role="semua" data-label="Semua">Semua</button>
         <button type="button" class="filter-tab" data-akun-role="pembeli" data-label="Pembeli">Pembeli</button>
@@ -64,7 +62,6 @@
       </div>
     </div>
 
-    <!-- Tabel Daftar Akun Terdaftar -->
     <section class="card">
       <div class="table-wrap">
         <table class="data-table">
@@ -78,7 +75,9 @@
               <th>Aksi</th>
             </tr>
           </thead>
-          <tbody id="admin-akun-tbody"></tbody>
+          <tbody id="admin-akun-tbody">
+            <tr><td colspan="6" class="text-secondary" style="text-align:center;padding:24px;">Memuat daftar akun...</td></tr>
+          </tbody>
         </table>
       </div>
     </section>

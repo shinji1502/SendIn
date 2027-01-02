@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Dashboard SLA &amp; Ringkasan Operasional — Admin SendIn</title>
+  <title>Dashboard SLA &amp; Ringkasan Operasional | Admin SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -26,12 +26,11 @@
       <a href="/admin/produk.html?tambah=1" class="btn btn-primary">+ Tambah Produk UMKM</a>
     </div>
 
-    <!-- 4 Bento KPI Cards (agregasi langsung dari MariaDB) -->
     <section class="bento-kpi-grid" aria-label="Ringkasan KPI SLA">
       <article class="kpi-card">
         <span class="text-secondary" style="font-size:13px;">Ketepatan Waktu (On-Time)</span>
-        <div class="kpi-card__val" id="kpi-ontime-pct">—</div>
-        <span class="text-secondary" style="font-size:12px;" id="kpi-total-orders">0 total pesanan tercatat</span>
+        <div class="kpi-card__val" id="kpi-ontime-pct">-</div>
+        <span class="text-secondary" style="font-size:12px;" id="kpi-total-orders">Memuat data...</span>
       </article>
 
       <article class="kpi-card">
@@ -55,7 +54,6 @@
       </article>
     </section>
 
-    <!-- Tren SLA 7 Hari & Status Kurir Aktif -->
     <div class="admin-mid-grid">
       <section class="card" style="display:flex;flex-direction:column;gap:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -69,17 +67,16 @@
       <section class="card" style="display:flex;flex-direction:column;gap:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <h2 class="h3">Status Kurir Aktif</h2>
-          <a href="/admin/kurir-tarif.html" class="text-accent" style="font-size:12px;font-weight:700;">Kelola →</a>
+          <a href="/admin/kurir-tarif.html" class="text-accent" style="font-size:12px;font-weight:700;">Kelola</a>
         </div>
         <div id="admin-active-couriers" style="display:flex;flex-direction:column;gap:10px;"></div>
       </section>
     </div>
 
-    <!-- Tabel Pengiriman Terbaru -->
     <section class="card" style="display:flex;flex-direction:column;gap:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <h2 class="h3">Pengiriman Terbaru</h2>
-        <a href="/admin/pantau.html" class="text-accent" style="font-size:12px;font-weight:700;">Lihat Semua di Pantau Pengiriman →</a>
+        <a href="/admin/pantau.html" class="text-accent" style="font-size:12px;font-weight:700;">Lihat Semua di Pantau Pengiriman</a>
       </div>
 
       <div class="table-wrap">
@@ -94,7 +91,9 @@
               <th>Aksi</th>
             </tr>
           </thead>
-          <tbody id="admin-recent-tbody"></tbody>
+          <tbody id="admin-recent-tbody">
+            <tr><td colspan="6" class="text-secondary" style="text-align:center;padding:24px;">Memuat data pengiriman terbaru...</td></tr>
+          </tbody>
         </table>
       </div>
     </section>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Unggah Foto Bukti Terima — Portal Kurir SendIn</title>
+  <title>Unggah Foto Bukti Terima | Portal Kurir SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -24,9 +24,9 @@
     </div>
 
     <div style="display:inline-flex;align-items:center;gap:12px;padding:8px 14px;border-radius:12px;background:var(--color-bg-dark-elevated);border:1px solid var(--color-border-dark);font-size:13px;">
-      <strong class="text-lime" data-pod-resi>—</strong>
+      <strong class="text-lime" data-pod-resi>-</strong>
       <span style="color:var(--color-text-muted);">•</span>
-      <span>Penerima: <strong data-pod-buyer>—</strong></span>
+      <span>Penerima: <strong data-pod-buyer>-</strong></span>
     </div>
   </div>
 </header>
@@ -34,7 +34,6 @@
 <main class="section" style="padding-top:28px;">
   <div class="container">
     <div class="pod-layout">
-      <!-- Kolom Kiri: Unggah Foto (Tanpa Kanvas Tanda Tangan) -->
       <div style="display:flex;flex-direction:column;gap:18px;">
         <label class="upload-dropzone" for="pod-file-input">
           <span class="upload-dropzone__icon" aria-hidden="true">
@@ -53,7 +52,7 @@
 
         <div id="pod-preview-card" class="pod-captured-card" style="display:none;">
           <div class="pod-captured-frame">
-            <img id="pod-preview-img" src="" alt="Pratinjau foto bukti terima">
+            <img id="pod-preview-img" src="" alt="Pratinjau foto bukti terima" width="640" height="400">
             <span id="pod-watermark" class="pod-watermark"></span>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
@@ -63,21 +62,20 @@
         </div>
       </div>
 
-      <!-- Kolom Kanan: Ringkasan, Catatan Kurir (pod_note), & Tombol Selesaikan -->
       <div style="display:flex;flex-direction:column;gap:18px;">
         <section class="card" style="display:flex;flex-direction:column;gap:10px;">
           <h2 class="h3">Ringkasan Serah Terima</h2>
-          <div class="tariff-row"><span class="text-secondary">Nomor Resi</span><strong data-pod-resi>—</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Penerima</span><strong data-pod-buyer>—</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Alamat Tujuan</span><strong id="pod-sum-addr" style="text-align:right;">—</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Item &amp; Berat</span><strong id="pod-sum-item">—</strong></div>
-          <div class="tariff-row"><span class="text-secondary">Kurir Mitra</span><strong id="pod-sum-courier">—</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Nomor Resi</span><strong data-pod-resi>-</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Penerima</span><strong data-pod-buyer>-</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Alamat Tujuan</span><strong id="pod-sum-addr" style="text-align:right;">-</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Item &amp; Berat</span><strong id="pod-sum-item">-</strong></div>
+          <div class="tariff-row"><span class="text-secondary">Kurir Mitra</span><strong id="pod-sum-courier">-</strong></div>
         </section>
 
         <section class="card" style="display:flex;flex-direction:column;gap:14px;">
           <div class="form-group">
             <label class="form-label" for="pod-note-input">Catatan Singkat (Opsional)</label>
-            <input class="form-input" id="pod-note-input" type="text" value="Diterima langsung oleh penerima di teras rumah" placeholder="Contoh: diterima langsung / dititipkan di satpam">
+            <input class="form-input" id="pod-note-input" type="text" placeholder="Contoh: diterima langsung atau dititipkan di satpam">
           </div>
 
           <div class="note-chips">
@@ -86,7 +84,6 @@
             <button type="button" class="note-chip" data-note-chip="Ditaruh aman di teras rumah atas izin penerima">Ditaruh di teras</button>
           </div>
 
-          <!-- Tetap nonaktif sebelum foto bukti dipilih -->
           <button type="button" id="pod-submit-btn" class="btn btn-primary btn-lg btn-full" disabled>
             Selesaikan Pengiriman ✓
           </button>

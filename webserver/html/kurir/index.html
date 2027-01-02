@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Beranda Tugas Kurir — SendIn</title>
+  <title>Beranda Tugas Kurir | SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/assets/css/style.css">
   <link rel="stylesheet" href="/assets/css/kurir.css">
 </head>
-<body class="bg-surface has-bottom-nav" style="visibility:hidden;" data-layout="kurir" data-active-nav="tugas" data-require-role="kurir">
+<body class="bg-surface" style="visibility:hidden;" data-layout="kurir" data-active-nav="tugas" data-require-role="kurir">
 <div id="app-kurir-header"></div>
 
 <main class="section" style="padding-top:24px;">
@@ -26,7 +26,6 @@
       </span>
     </div>
 
-    <!-- Baris KPI Kurir -->
     <div class="kurir-kpi-grid">
       <div class="kurir-kpi kurir-kpi--dark">
         <span style="font-size:13px;color:var(--color-text-muted);">Tugas Aktif Saat Ini</span>
@@ -47,12 +46,21 @@
       </div>
     </div>
 
-    <div class="section-header" style="margin-bottom:16px;">
-      <h2 class="h2">Tugas Auto-Assigned (Urutan Rute Terdekat)</h2>
-      <span class="text-accent" style="font-size:12px;font-weight:700;">Diurutkan otomatis (estimasi rute)</span>
+    <div class="filter-tabs" role="tablist" aria-label="Tab Daftar Tugas Kurir" style="margin-bottom:18px;">
+      <button type="button" class="filter-tab is-active" data-kurir-tab="aktif" data-label="Tugas Aktif">Tugas Aktif (0)</button>
+      <button type="button" class="filter-tab" data-kurir-tab="riwayat" data-label="Riwayat Tugas">Riwayat Tugas (0)</button>
     </div>
 
-    <div id="kurir-tasks-grid" class="kurir-tasks-grid" aria-live="polite"></div>
+    <div class="section-header" style="margin-bottom:16px;">
+      <h2 class="h2" id="kurir-section-heading">Tugas Auto-Assigned (Urutan Rute Terdekat)</h2>
+      <span class="text-accent" id="kurir-section-sub" style="font-size:12px;font-weight:700;">Diurutkan otomatis (estimasi rute)</span>
+    </div>
+
+    <div id="kurir-tasks-grid" class="kurir-tasks-grid" aria-live="polite">
+      <div class="card" style="grid-column:1/-1;text-align:center;padding:32px;">
+        <p class="text-secondary">Memuat daftar tugas kurir...</p>
+      </div>
+    </div>
   </div>
 </main>
 

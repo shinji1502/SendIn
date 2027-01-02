@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SendIn — Beranda &amp; Katalog UMKM Lokal Yogyakarta</title>
+  <title>SendIn | Beranda &amp; Katalog UMKM Lokal Yogyakarta</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -14,8 +14,10 @@
 <div id="app-header"></div>
 
 <main>
-  <!-- Hero Banner: Full-Bleed Jet Black & Electric Lime Editorial -->
-  <section class="hero-banner" id="beranda">
+  <!-- Layar pertama: hero gelap + 4 kartu fitur -->
+  <div class="hero-fold-wrapper">
+    <section class="hero-banner" id="beranda">
+    <img src="/assets/images/hero-umkm.jpeg" alt="Etalase produk UMKM lokal Yogyakarta" class="hero-banner__bg-img" width="1200" height="675" fetchpriority="high">
     <div class="container">
       <div class="hero-banner__content">
         <h1 class="hero__title">
@@ -35,13 +37,13 @@
     </div>
   </section>
 
-  <!-- 4-Column Icon Value Strip (2x2 Grid on Mobile) -->
-  <section class="section" style="padding-bottom:16px;">
+  <!-- Ringkasan fitur pengiriman -->
+  <section class="section value-strip-section">
     <div class="container">
       <div class="value-strip">
         <div class="value-card">
           <span class="value-card__icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
           </span>
           <div>
             <div class="value-card__title">Kurir Terdekat Otomatis</div>
@@ -81,19 +83,18 @@
       </div>
     </div>
   </section>
+  </div>
 
-  <!-- Kategori UMKM (jumlah produk dihitung dinamis dari database) -->
   <section class="section" id="kategori" style="padding-bottom:16px;">
     <div class="container">
       <div class="section-header">
         <h2 class="h2">KATEGORI UMKM</h2>
-        <button type="button" class="text-accent" style="font-weight:700;font-size:13px;" data-cat-filter="Semua">Lihat Semua →</button>
+        <button type="button" class="text-accent" style="font-weight:700;font-size:13px;" data-cat-filter="Semua">Lihat Semua</button>
       </div>
       <div id="storefront-category-grid" class="category-grid"></div>
     </div>
   </section>
 
-  <!-- Produk UMKM Pilihan -->
   <section class="section" id="katalog">
     <div class="container">
       <div class="section-header">
@@ -101,14 +102,15 @@
           <h2 class="h2">PRODUK UMKM PILIHAN</h2>
           <p class="text-secondary" style="margin-top:4px;">Berat tercatat akurat untuk kalkulasi ongkir otomatis &amp; penjemputan kurir instan.</p>
         </div>
-        <a href="/pesanan.html" class="text-accent" style="font-weight:700;font-size:13px;">Pesanan Saya →</a>
+        <a href="/pesanan.html" class="text-accent" style="font-weight:700;font-size:13px;">Pesanan Saya</a>
       </div>
 
-      <div id="storefront-product-grid" class="product-grid" aria-live="polite"></div>
+      <div id="storefront-product-grid" class="product-grid" aria-live="polite">
+        <p class="text-secondary" style="grid-column:1/-1;padding:24px 0;">Memuat daftar produk UMKM...</p>
+      </div>
     </div>
   </section>
 
-  <!-- Split Highlight Banners (Full-Bleed Backgrounds) -->
   <section class="section" style="padding-top:12px;">
     <div class="container">
       <div class="split-banners">
@@ -117,7 +119,7 @@
             <span class="overline overline--lime">KURASI TERBARU JOGJA</span>
             <h3 class="h2">Produk Baru Minggu Ini</h3>
             <p class="promo-banner__desc">Kopi sangrai, batik kasual, hingga tas rajut handmade langsung dari gerai UMKM.</p>
-            <a href="#katalog" class="btn btn-white btn-sm" style="margin-top:8px;">Jelajahi Katalog →</a>
+            <a href="#katalog" class="btn btn-white btn-sm" style="margin-top:8px;">Jelajahi Katalog</a>
           </div>
         </div>
 
@@ -126,7 +128,7 @@
             <span class="overline overline--lime">AUTO-ASSIGN KURIR TERDEKAT</span>
             <h3 class="h2">Langsung Dijemput Kurir</h3>
             <p class="promo-banner__desc">Tanpa menunggu konfirmasi manual. Lacak posisi kurir &amp; terima bukti foto paket.</p>
-            <a href="/produk.html?id=2" class="btn btn-primary btn-sm" style="margin-top:8px;">Belanja Sekarang →</a>
+            <a href="/produk.html?id=2" class="btn btn-primary btn-sm" style="margin-top:8px;">Belanja Sekarang</a>
           </div>
         </div>
       </div>

@@ -1,14 +1,9 @@
 <?php
-/**
- * SendIn — Backend API JSON & Upload Foto Bukti (api.php)
- * Satu-satunya pintu komunikasi antara halaman .html murni dan MariaDB (PDO).
- * Seluruh aksi mutasi wajib login dengan role yang sesuai; selain itu ditolak 401/403.
- */
+// Endpoint API JSON dan upload foto SendIn (terhubung ke MariaDB lewat PDO)
 
 declare(strict_types=1);
 
 if (session_status() === PHP_SESSION_NONE) {
-    // Cookie sesi tidak bisa dibaca JS dan aman dari pengiriman lintas situs
     session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
     session_start();
 }
@@ -24,10 +19,13 @@ function sendin_json(array $payload, int $statusCode = 200): never {
     exit;
 }
 
-/** 401 bila belum login, 403 bila role tidak sesuai. Mengembalikan data akun aktif. */
+// Cek sesi dan role; kembalikan 401 jika belum login atau 403 jika tidak berhak
 function sendin_auth(?array $user, string $role): array {
     if (!$user) {
         sendin_json(['ok' => false, 'error' => 'Silakan masuk terlebih dahulu.'], 401);
+    }
+    if ($role === 'login') {
+        return $user;
     }
     $allowedRoles = ($role === 'kurir_atau_admin') ? ['kurir', 'admin'] : [$role];
     if (!in_array((string)($user['role'] ?? ''), $allowedRoles, true)) {
@@ -36,7 +34,6 @@ function sendin_auth(?array $user, string $role): array {
     return $user;
 }
 
-/** Tujuan redirect default halaman .html sesuai role pengguna. */
 function sendin_role_redirect_html(string $role): string {
     return match ($role) {
         'kurir' => '/kurir/index.html',
@@ -45,7 +42,7 @@ function sendin_role_redirect_html(string $role): string {
     };
 }
 
-/** Validasi parameter next agar hanya menuju path lokal .html yang cocok dengan role. */
+// Pastikan redirect ?next hanya menuju path lokal yang sesuai role
 function sendin_safe_next_html(string $next, string $role): string {
     if ($next === '' || !preg_match('#^/[A-Za-z0-9_\-./?=&%]*$#', $next) || str_starts_with($next, '//')) {
         return '';
@@ -57,7 +54,6 @@ function sendin_safe_next_html(string $next, string $role): string {
     return ($isAdminPath || $isKurirPath) ? '' : $next;
 }
 
-/** Simpan sesi login yang tervalidasi dari MariaDB dan kembalikan ringkasan user + redirect. */
 function sendin_set_user_session(PDO $pdo, array $userRow, string $next = ''): array {
     $courierId = null;
     if ($userRow['role'] === 'kurir') {
@@ -93,6 +89,7 @@ const SENDIN_AKSI_ROLE = [
     'register'              => 'publik',
     'demo_login'            => 'publik',
     'logout'                => 'publik',
+    'update_profile'        => 'login',
     'create_order'          => 'pembeli',
     'update_address'        => 'pembeli',
     'cancel_order'          => 'pembeli',
@@ -108,7 +105,6 @@ const SENDIN_AKSI_ROLE = [
     'toggle_product'        => 'admin',
     'delete_product'        => 'admin',
     'get_users'             => 'admin',
-    'update_user_role'      => 'admin',
     'delete_user'           => 'admin',
 ];
 
@@ -240,6 +236,25 @@ try {
             }
             $res = sendin_set_user_session($pdo, $demoUser, $next);
             sendin_json(['ok' => true, 'user' => $res['user'], 'redirect' => $res['redirect']]);
+
+        case 'update_profile':
+            $updated = sendin_repo_update_profile(
+                $pdo,
+                (int)$user['id'],
+                (string)($data['name'] ?? ''),
+                (string)($data['phone'] ?? ''),
+                (string)($data['oldPassword'] ?? ''),
+                (string)($data['newPassword'] ?? '')
+            );
+            // Sinkronkan nama & no HP terbaru ke sesi login saat ini
+            $_SESSION['sendin_user']['name'] = $updated['name'];
+            $_SESSION['sendin_user']['phone'] = $updated['phone'];
+            $freshUser = $_SESSION['sendin_user'];
+            sendin_json([
+                'ok'    => true,
+                'user'  => $freshUser,
+                'state' => sendin_repo_bootstrap($pdo, $freshUser),
+            ]);
 
         case 'create_order':
             $order = sendin_repo_create_order($pdo, $data, $user);
@@ -419,15 +434,6 @@ try {
 
         case 'get_users':
             $mod = sendin_repo_get_users_moderation($pdo);
-            sendin_json(['ok' => true, 'summary' => $mod['summary'], 'users' => $mod['users']]);
-
-        case 'update_user_role':
-            $mod = sendin_repo_update_user_role(
-                $pdo,
-                (int)($data['id'] ?? 0),
-                (string)($data['role'] ?? ''),
-                (int)$user['id']
-            );
             sendin_json(['ok' => true, 'summary' => $mod['summary'], 'users' => $mod['users']]);
 
         case 'delete_user':

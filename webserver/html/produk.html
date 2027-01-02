@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Detail Produk &amp; Checkout Otomatis — SendIn</title>
+  <title>Detail Produk &amp; Checkout Otomatis | SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -21,19 +21,18 @@
     </nav>
 
     <div class="checkout-grid">
-      <!-- Kiri: Galeri & Informasi Produk -->
       <div>
         <div class="product-gallery">
           <div id="prod-gallery-img" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
           <div style="position:absolute;top:16px;left:16px;z-index:2;">
-            <span class="pill-weight" id="prod-weight-pill" style="padding:6px 12px;font-size:12px;">Berat Paket: —</span>
+            <span class="pill-weight" id="prod-weight-pill" style="padding:6px 12px;font-size:12px;">Berat Paket: -</span>
           </div>
         </div>
 
         <div class="card-surface" style="display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span class="text-accent" id="prod-store-info" style="font-weight:700;font-size:13px;">🏪 —</span>
-            <span id="prod-rating-info" style="font-weight:600;font-size:13px;">★ —</span>
+            <span class="text-accent" id="prod-store-info" style="font-weight:700;font-size:13px;">🏪 -</span>
+            <span id="prod-rating-info" style="font-weight:600;font-size:13px;">★ -</span>
           </div>
 
           <h1 class="h1" id="prod-title">Memuat produk...</h1>
@@ -54,18 +53,18 @@
         </div>
       </div>
 
-      <!-- Kanan: Alamat Pengantaran, Peta Leaflet & Tarif Otomatis (tanpa payment gateway/COD) -->
+      <!-- Form checkout dan hitung tarif otomatis -->
       <form id="checkout-form" class="card" style="display:flex;flex-direction:column;gap:16px;">
         <h2 class="h2">Checkout &amp; Pengiriman Otomatis</h2>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div class="form-group">
             <label class="form-label" for="buyer-name">Nama Penerima</label>
-            <input class="form-input" id="buyer-name" type="text" value="Rina Wijaya" required>
+            <input class="form-input" id="buyer-name" type="text" placeholder="Nama lengkap penerima" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="buyer-phone">No. Telepon</label>
-            <input class="form-input" id="buyer-phone" type="tel" value="0812-3456-7890" required>
+            <input class="form-input" id="buyer-phone" type="tel" placeholder="Contoh: 0812xxxxxxxx" required>
           </div>
         </div>
 
@@ -81,12 +80,12 @@
 
         <div class="form-group">
           <label class="form-label" for="dest-address">Alamat Lengkap Tujuan</label>
-          <input class="form-input" id="dest-address" type="text" value="Jl. Pogung Baru No. 10, Sinduadi, Mlati, Sleman" required>
+          <input class="form-input" id="dest-address" type="text" placeholder="Nama jalan, nomor rumah, kecamatan" required>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="dest-note">Catatan Lokasi (Opsional)</label>
-          <input class="form-input" id="dest-note" type="text" value="Rumah pagar hijau sebelah warung kelontong">
+          <input class="form-input" id="dest-note" type="text" placeholder="Patokan rumah atau warna pagar">
         </div>
 
         <div>
@@ -105,11 +104,11 @@
 
           <div class="tariff-row">
             <span style="color:var(--color-text-muted);">Jarak Jemput → Tujuan</span>
-            <strong id="calc-distance">—</strong>
+            <strong id="calc-distance">-</strong>
           </div>
           <div class="tariff-row">
             <span style="color:var(--color-text-muted);">Total Berat Paket</span>
-            <strong id="calc-weight">—</strong>
+            <strong id="calc-weight">-</strong>
           </div>
           <div class="tariff-row">
             <span style="color:var(--color-text-muted);">Ongkos Kirim Otomatis</span>

@@ -1,8 +1,4 @@
-/* ==========================================================================
-   SendIn — Komponen Navigasi Bersama (layout.js)
-   Merender navbar pembeli, footer, header kurir, dan sidebar admin secara dinamis
-   untuk seluruh halaman .html murni tanpa PHP di sisi tampilan.
-   ========================================================================== */
+// Render navbar, footer, header kurir, sidebar admin, dan modal profil
 
 (function (global) {
   'use strict';
@@ -20,7 +16,7 @@
     const src = isLight ? '/assets/images/logo-light.jpeg' : '/assets/images/logo-dark.jpeg';
     const cls = isLight ? 'brand-logo--light' : 'brand-logo--dark';
     const h = height || '34px';
-    return `<span class="brand-logo ${cls}"><img src="${src}" alt="SendIn" class="brand-logo__img" style="height:${esc(h)};"></span>`;
+    return `<span class="brand-logo ${cls}"><img src="${src}" alt="SendIn" class="brand-logo__img" width="140" height="36" style="height:${esc(h)};"></span>`;
   }
 
   function bindLogoutTriggers(root) {
@@ -36,18 +32,125 @@
     });
   }
 
+  // Modal bersama untuk Edit Profil & Ganti Password (Pembeli & Kurir)
+  function mountProfileModal(user) {
+    if (!user) return;
+    let dlg = document.getElementById('profile-modal');
+    if (dlg) dlg.remove();
+
+    dlg = document.createElement('dialog');
+    dlg.id = 'profile-modal';
+    dlg.className = 'sendin-modal';
+    dlg.setAttribute('aria-labelledby', 'profile-modal-title');
+    dlg.innerHTML = `
+      <form id="profile-form" class="sendin-modal__inner">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h2 id="profile-modal-title" class="h3">Edit Profil &amp; Kata Sandi</h2>
+          <button type="button" data-close-dialog aria-label="Tutup" style="font-size:18px;padding:4px 8px;">✕</button>
+        </div>
+
+        <p class="text-secondary" style="font-size:12px;">Email akun: <strong>${esc(user.email)}</strong></p>
+        <div id="prof-error" style="display:none;background:#FEE2E2;color:#B91C1C;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:600;"></div>
+
+        <div class="form-group">
+          <label class="form-label" for="prof-name">Nama Lengkap</label>
+          <input class="form-input" id="prof-name" type="text" required value="${esc(user.name)}">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prof-phone">No. HP / WhatsApp</label>
+          <input class="form-input" id="prof-phone" type="tel" value="${esc(user.phone || '')}" placeholder="0812-3456-7890">
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--color-border-default);margin:2px 0;">
+        <div class="text-secondary" style="font-size:12px;font-weight:600;">Ganti Kata Sandi (opsional, kosongkan jika tidak ingin mengubah)</div>
+
+        <div class="form-group">
+          <label class="form-label" for="prof-old-pass">Kata Sandi Lama</label>
+          <input class="form-input" id="prof-old-pass" type="password" placeholder="Masukkan kata sandi saat ini">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prof-new-pass">Kata Sandi Baru</label>
+          <input class="form-input" id="prof-new-pass" type="password" minlength="4" placeholder="Minimal 4 karakter">
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px;">
+          <button type="button" data-logout-trigger class="btn btn-danger-soft btn-sm">Keluar Akun</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" data-close-dialog style="border-color:var(--color-border-default);">Batal</button>
+            <button type="submit" id="prof-submit-btn" class="btn btn-primary btn-sm">Simpan Profil ✓</button>
+          </div>
+        </div>
+      </form>
+    `;
+    document.body.appendChild(dlg);
+
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.querySelectorAll('[data-close-dialog]').forEach(btn => {
+      btn.addEventListener('click', () => dlg.close());
+    });
+    bindLogoutTriggers(dlg);
+
+    const form = dlg.querySelector('#profile-form');
+    const errBox = dlg.querySelector('#prof-error');
+    const submitBtn = dlg.querySelector('#prof-submit-btn');
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      errBox.style.display = 'none';
+      const name = dlg.querySelector('#prof-name').value.trim();
+      const phone = dlg.querySelector('#prof-phone').value.trim();
+      const oldPassword = dlg.querySelector('#prof-old-pass').value;
+      const newPassword = dlg.querySelector('#prof-new-pass').value;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Menyimpan...';
+      try {
+        await global.SendInStore.updateProfile({ name, phone, oldPassword, newPassword });
+        dlg.close();
+        global.location.reload();
+      } catch (err) {
+        errBox.textContent = err.message || 'Gagal memperbarui profil.';
+        errBox.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Simpan Profil ✓';
+      }
+    });
+
+    document.querySelectorAll('[data-open-profile]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        const mobDlg = document.getElementById('mobile-nav-dialog');
+        if (mobDlg && mobDlg.open) mobDlg.close();
+        const cur = global.SendInStore.getUser() || user;
+        dlg.querySelector('#prof-name').value = cur.name || '';
+        dlg.querySelector('#prof-phone').value = cur.phone || '';
+        dlg.querySelector('#prof-old-pass').value = '';
+        dlg.querySelector('#prof-new-pass').value = '';
+        errBox.style.display = 'none';
+        dlg.showModal();
+      });
+    });
+  }
+
   function renderBuyerHeader(activeNav, user, state) {
     const slot = document.getElementById('app-header');
     if (!slot) return;
 
+    const isAdmin = Boolean(user && user.role === 'admin');
     const orders = Array.isArray(state?.orders) ? state.orders : [];
     const activeCount = orders.filter(
       o => o.status !== 'Pesanan Tiba' && o.status !== 'Dibatalkan' && o.status !== 'Gagal'
     ).length;
 
     const authBtnHtml = user
-      ? `<button type="button" data-logout-trigger class="btn btn-secondary btn-sm navbar__login-btn" title="Keluar akun">${esc(user.name)} (Keluar)</button>`
-      : `<a href="/login.html" class="btn btn-secondary btn-sm navbar__login-btn">Masuk</a>`;
+      ? `<button type="button" data-open-profile class="navbar__user-btn navbar__login-btn" title="Edit profil &amp; ganti kata sandi">${esc(user.name)}</button>
+         <button type="button" data-logout-trigger class="navbar__logout-btn navbar__login-btn" title="Keluar akun">
+           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+           <span>Keluar</span>
+         </button>`
+      : `<a href="/login.html" class="navbar__user-btn navbar__login-btn">Masuk</a>`;
 
     const mobileSearchHtml = activeNav === 'beranda'
       ? `<div class="mobile-search-bar">
@@ -59,8 +162,8 @@
       : '';
 
     const dbWarnHtml = state && state.dbConnected === false
-      ? `<div role="alert" style="background:#FEF3C7;color:#92400E;padding:10px 16px;font-size:13px;text-align:center;font-weight:600;">
-          Database belum terhubung — katalog kosong. Import <code>database/sendin_web.sql</code> lalu muat ulang halaman.
+      ? `<div role="alert" class="db-warn-banner">
+          Database belum terhubung, katalog tidak bisa dimuat. Import <code>database/sendin_web.sql</code> lalu muat ulang halaman.
         </div>`
       : '';
 
@@ -86,8 +189,7 @@
                 <a href="/index.html#beranda" data-nav-key="beranda" class="navbar__link ${resolvedNav === 'beranda' ? 'is-active' : ''}">Beranda</a>
                 <a href="/index.html#kategori" data-nav-key="kategori" class="navbar__link ${resolvedNav === 'kategori' ? 'is-active' : ''}">Kategori</a>
                 <a href="/index.html#katalog" data-nav-key="katalog" class="navbar__link ${resolvedNav === 'katalog' ? 'is-active' : ''}">Katalog</a>
-                <a href="/pesanan.html" data-nav-key="pesanan" class="navbar__link ${resolvedNav === 'pesanan' ? 'is-active' : ''}">Pesanan Saya</a>
-                <a href="/lacak.html" data-nav-key="lacak" class="navbar__link ${resolvedNav === 'lacak' ? 'is-active' : ''}">Lacak</a>
+                ${!isAdmin ? `<a href="/pesanan.html" data-nav-key="pesanan" class="navbar__link ${resolvedNav === 'pesanan' ? 'is-active' : ''}">Pesanan Saya</a>` : ''}
               </div>
             </div>
 
@@ -97,10 +199,10 @@
             </form>
 
             <div class="navbar__actions">
-              <a href="/pesanan.html" class="icon-btn" aria-label="Pesanan Saya" title="Pesanan Saya">
+              ${!isAdmin ? `<a href="/pesanan.html" class="icon-btn" aria-label="Pesanan Saya" title="Pesanan Saya">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
                 <span class="cart-count" data-active-order-count>${activeCount}</span>
-              </a>
+              </a>` : ''}
               ${authBtnHtml}
             </div>
           </nav>
@@ -116,14 +218,14 @@
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;">
             <a href="/index.html#beranda" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Beranda &amp; Katalog UMKM</a>
-            <a href="/pesanan.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Daftar Pesanan Saya</a>
-            <a href="/lacak.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Pelacakan Kiriman Real-Time</a>
+            ${!isAdmin ? '<a href="/pesanan.html" class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Daftar Pesanan Saya</a>' : ''}
             ${(!user || user.role === 'kurir' || user.role === 'admin') ? '<hr style="border:none;border-top:1px solid var(--color-border-default);margin:4px 0;">' : ''}
             ${(!user || user.role === 'kurir') ? '<a href="/kurir/index.html" class="btn btn-secondary btn-full">Buka Portal Kurir Mitra</a>' : ''}
             ${(!user || user.role === 'admin') ? '<a href="/admin/index.html" class="btn btn-secondary btn-full">Buka Portal Admin UMKM</a>' : ''}
             ${user
-              ? `<button type="button" data-logout-trigger class="btn btn-primary btn-full">Keluar (${esc(user.name)})</button>`
-              : `<a href="/login.html" class="btn btn-primary btn-full">Masuk / Akun Demo →</a>`}
+              ? `<button type="button" data-open-profile class="btn btn-outline btn-full" style="border-color:var(--color-border-default);">Edit Profil &amp; Kata Sandi</button>
+                 <button type="button" data-logout-trigger class="btn btn-primary btn-full">Keluar (${esc(user.name)})</button>`
+              : `<a href="/login.html" class="btn btn-primary btn-full">Masuk / Akun Demo</a>`}
           </div>
         </div>
       </dialog>
@@ -184,16 +286,17 @@
     const slot = document.getElementById('app-footer');
     if (!slot) return;
 
+    const isAdmin = Boolean(user && user.role === 'admin');
     const hash = (global.location.hash || '').toLowerCase();
     const isKatalogTab = activeNav === 'katalog' || activeNav === 'kategori' || (activeNav === 'beranda' && (hash === '#katalog' || hash === '#kategori'));
     const isBerandaTab = activeNav === 'beranda' && !isKatalogTab;
 
     const bottomAccountItem = user
-      ? `<button type="button" data-logout-trigger class="mobile-bottom-nav__item" style="background:none;border:none;cursor:pointer;">
+      ? `<button type="button" data-open-profile class="mobile-bottom-nav__item" style="background:none;border:none;cursor:pointer;">
           <span class="mobile-bottom-nav__pill">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </span>
-          <span>Keluar</span>
+          <span>Profil</span>
         </button>`
       : `<a href="/login.html" class="mobile-bottom-nav__item ${activeNav === 'akun' ? 'is-active' : ''}">
           <span class="mobile-bottom-nav__pill">
@@ -217,12 +320,12 @@
             </span>
             <span>Katalog</span>
           </a>
-          <a href="/pesanan.html" class="mobile-bottom-nav__item ${(activeNav === 'pesanan' || activeNav === 'lacak') ? 'is-active' : ''}">
+          ${!isAdmin ? `<a href="/pesanan.html" class="mobile-bottom-nav__item ${(activeNav === 'pesanan' || activeNav === 'lacak') ? 'is-active' : ''}">
             <span class="mobile-bottom-nav__pill">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
             </span>
             <span>Pesanan</span>
-          </a>
+          </a>` : ''}
           ${bottomAccountItem}
         </nav>`;
 
@@ -271,7 +374,7 @@
           </div>
 
           <div class="footer-bottom">
-            <span>© 2026 SendIn — UMKM Storefront &amp; Last-Mile Delivery Fleet Management (DIY Yogyakarta)</span>
+            <span>© 2026 SendIn - UMKM Storefront &amp; Last-Mile Delivery Fleet Management (DIY Yogyakarta)</span>
           </div>
         </div>
       </footer>
@@ -300,35 +403,28 @@
         <header class="kurir-header">
           <div class="container">
             <div class="kurir-nav">
-              <div class="kurir-nav__left" style="justify-content:space-between;width:auto;">
-                <div style="display:flex;align-items:center;gap:12px;">
-                  <a href="/kurir/index.html" aria-label="Beranda Kurir">${renderLogo('dark', '34px')}</a>
-                  <span class="kurir-badge">KURIR MITRA</span>
-                </div>
-
-                <nav class="kurir-nav__links" aria-label="Menu Kurir">
-                  <a href="/kurir/index.html" class="kurir-nav__link ${kurirNav === 'tugas' ? 'is-active' : ''}">Tugas Aktif</a>
-                  <a href="/kurir/rute.html" class="kurir-nav__link ${kurirNav === 'rute' ? 'is-active' : ''}">Peta Rute</a>
-                  <a href="/kurir/bukti.html" class="kurir-nav__link ${kurirNav === 'bukti' ? 'is-active' : ''}">Foto Bukti</a>
-                  <a href="/index.html" class="kurir-nav__link">Storefront</a>
-                </nav>
+              <div class="kurir-nav__left">
+                <a href="/kurir/index.html" aria-label="Beranda Kurir">${renderLogo('dark', '34px')}</a>
+                <span class="kurir-badge">Kurir Mitra</span>
               </div>
 
               <div class="kurir-nav__right">
                 <button type="button" class="online-toggle" data-online-toggle>
-                  <span style="display:inline-flex;align-items:center;gap:8px;">
-                    <span style="width:9px;height:9px;border-radius:50%;background:currentColor;"></span>
-                    <span data-online-label>Siap Terima Tugas (Online)</span>
+                  <span class="online-toggle__status">
+                    <span class="online-toggle__dot" aria-hidden="true"></span>
+                    <span data-online-label>Online</span>
                   </span>
                   <span class="online-toggle__switch"><span class="online-toggle__knob"></span></span>
                 </button>
 
-                <button type="button" data-logout-trigger class="kurir-profile-pill" title="Keluar sesi Kurir" style="text-align:left;">
+                <button type="button" data-open-profile class="kurir-profile-pill" title="Edit profil &amp; ganti kata sandi">
                   <span class="kurir-avatar">${esc(initials)}</span>
-                  <div style="line-height:1.25;">
-                    <div style="font-size:12px;font-weight:700;color:#FFFFFF;">${esc(courier.name)}</div>
-                    <div style="font-size:11px;color:var(--color-text-muted);">${esc(courier.vehicle)}</div>
-                  </div>
+                  <span class="kurir-profile-pill__name">${esc(courier.name)}</span>
+                </button>
+
+                <button type="button" data-logout-trigger class="kurir-logout-btn" title="Keluar akun">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span>Keluar</span>
                 </button>
               </div>
             </div>
@@ -338,28 +434,10 @@
       bindLogoutTriggers(slot);
     }
 
+    // Kurir fokus di halaman tugas tanpa bottom navigation pindah halaman
     const btmSlot = document.getElementById('app-kurir-bottomnav');
     if (btmSlot) {
-      btmSlot.innerHTML = `
-        <nav class="mobile-bottom-nav" aria-label="Navigasi Kurir Mobile">
-          <a href="/kurir/index.html" class="mobile-bottom-nav__item ${kurirNav === 'tugas' ? 'is-active' : ''}">
-            <span class="mobile-bottom-nav__pill">📦</span>
-            <span>Tugas</span>
-          </a>
-          <a href="/kurir/rute.html" class="mobile-bottom-nav__item ${kurirNav === 'rute' ? 'is-active' : ''}">
-            <span class="mobile-bottom-nav__pill">🗺️</span>
-            <span>Peta Rute</span>
-          </a>
-          <a href="/kurir/bukti.html" class="mobile-bottom-nav__item ${kurirNav === 'bukti' ? 'is-active' : ''}">
-            <span class="mobile-bottom-nav__pill">📷</span>
-            <span>Foto Bukti</span>
-          </a>
-          <a href="/index.html" class="mobile-bottom-nav__item">
-            <span class="mobile-bottom-nav__pill">🏪</span>
-            <span>Toko</span>
-          </a>
-        </nav>
-      `;
+      btmSlot.innerHTML = '';
     }
   }
 
@@ -473,8 +551,10 @@
     if (layout === 'buyer') {
       renderBuyerHeader(activeNav, user, state);
       renderBuyerFooter(activeNav, ds.hideBottomNav === 'true', user);
+      mountProfileModal(user);
     } else if (layout === 'kurir') {
       renderKurirHeader(activeNav, state, user);
+      mountProfileModal(user);
     } else if (layout === 'admin') {
       renderAdminChrome(activeNav, state, user);
     }

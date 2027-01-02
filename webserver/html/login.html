@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Masuk / Daftar — SendIn</title>
+  <title>Masuk / Daftar | SendIn</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -12,11 +12,10 @@
 </head>
 <body>
 <div class="auth-split">
-  <!-- Panel Kiri Jet Black Full-Bleed -->
   <section class="auth-brand">
     <a href="/index.html" aria-label="Beranda SendIn" class="auth-brand__logo">
       <span class="brand-logo brand-logo--dark">
-        <img src="/assets/images/logo-dark.jpeg" alt="SendIn" class="brand-logo__img" style="height:44px;">
+        <img src="/assets/images/logo-dark.jpeg" alt="SendIn" class="brand-logo__img" width="170" height="44" style="height:44px;">
       </span>
     </a>
 
@@ -37,7 +36,6 @@
     </div>
   </section>
 
-  <!-- Form Masuk / Daftar -->
   <section class="auth-form-area">
     <div class="auth-card">
       <div>
@@ -57,25 +55,25 @@
 
         <div class="form-group" id="register-name-group" style="display:none;">
           <label class="form-label" for="auth-nama">Nama Lengkap</label>
-          <input class="form-input" id="auth-nama" name="nama" type="text" placeholder="Rina Wijaya">
+          <input class="form-input" id="auth-nama" name="nama" type="text" placeholder="Nama lengkap Anda">
         </div>
 
         <div class="form-group" id="register-phone-group" style="display:none;">
           <label class="form-label" for="auth-phone">No. Telepon</label>
-          <input class="form-input" id="auth-phone" name="phone" type="tel" placeholder="0812-3456-7890">
+          <input class="form-input" id="auth-phone" name="phone" type="tel" placeholder="Contoh: 0812xxxxxxxx">
         </div>
 
         <div class="form-group">
           <label class="form-label" for="auth-email">Email</label>
-          <input class="form-input" id="auth-email" name="email" type="email" value="rina.wijaya@email.com" required>
+          <input class="form-input" id="auth-email" name="email" type="email" placeholder="email@contoh.com" required>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="auth-pass">Kata Sandi</label>
-          <input class="form-input" id="auth-pass" name="password" type="password" value="demo123" required>
+          <input class="form-input" id="auth-pass" name="password" type="password" placeholder="Masukkan kata sandi" required>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-full btn-lg" id="auth-submit-btn">Masuk →</button>
+        <button type="submit" class="btn btn-primary btn-full btn-lg" id="auth-submit-btn">Masuk</button>
       </form>
 
       <div class="demo-box">

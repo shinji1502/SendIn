@@ -1,14 +1,8 @@
--- ============================================================================
--- SendIn — Skema & Data Awal MariaDB (sendin_web.sql)
--- Untuk 12 halaman web SendIn (Portal Pembeli, Kurir, Admin UMKM).
--- Idempoten: aman dijalankan berulang kali, termasuk di database lama
--- (bagian "MIGRASI" menambah kolom delivery_note dan merapikan data lama).
--- ============================================================================
--- AKUN DEMO (password semua akun demo: demo123):
---   Demo Pembeli    : rina.wijaya@email.com
---   Demo Kurir      : budi.kurir@sendin.id
---   Demo Admin UMKM : admin@sendin.id
--- ============================================================================
+-- Skema database dan data awal SendIn (MariaDB)
+-- Akun demo (password semua akun: demo123):
+--   Pembeli : rina.wijaya@email.com
+--   Kurir   : budi.kurir@sendin.id / joko.kurir@sendin.id
+--   Admin   : admin@sendin.id
 
 SET NAMES utf8mb4;
 SET time_zone = '+07:00';
@@ -113,11 +107,8 @@ CREATE TABLE IF NOT EXISTS order_timeline (
   INDEX idx_timeline_order (order_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================================
--- MIGRASI (aman untuk database baru maupun lama)
--- ============================================================================
+-- Migrasi aman untuk database lama maupun baru
 
--- Kolom catatan lokasi pembeli (terpisah dari catatan bukti terima kurir)
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_note VARCHAR(255) NULL DEFAULT NULL AFTER delivery_lng;
 
 -- Pesanan aktif di database lama menyimpan catatan lokasi di pod_note: pindahkan ke delivery_note
@@ -130,31 +121,26 @@ DELETE FROM products
  WHERE id = 6 AND name = 'Lilin Aromaterapi Kayu Manis'
    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.product_id = 6);
 
--- ============================================================================
--- DATA AWAL (INSERT IGNORE: tidak menimpa data yang sudah ada)
--- ============================================================================
+-- Bersihkan 2 akun pembeli & 4 akun kurir tambahan (hanya sisakan Rina, Budi, Joko, dan Admin)
+UPDATE orders SET buyer_id = 1 WHERE buyer_id IN (4, 5);
+UPDATE orders SET courier_id = 1 WHERE courier_id IN (3, 4, 5, 6);
+DELETE FROM couriers WHERE user_id IN (7, 8, 9, 10);
+DELETE FROM users WHERE id IN (4, 5, 7, 8, 9, 10)
+  AND email IN ('dimas@email.com', 'nadia@email.com', 'bagas.kurir@sendin.id', 'tono.kurir@sendin.id', 'dian.kurir@sendin.id', 'rizal.kurir@sendin.id');
 
--- Pengguna (password demo123, hash bcrypt)
+-- Data awal (pakai INSERT IGNORE biar aman dijalankan berulang)
+
+-- 4 akun utama (1 Pembeli, 2 Kurir, 1 Admin, password: demo123)
 INSERT IGNORE INTO users (id, name, email, password_hash, phone, role) VALUES
-  (1,  'Rina Wijaya',   'rina.wijaya@email.com', '$2y$10$RFXvcFhNEfPxTv3Ec.RYVuvZAmLdDnzH/NceNVYBKrBnszwSvHqx.', '0812-3456-7890', 'pembeli'),
-  (2,  'Budi Santoso',  'budi.kurir@sendin.id',  '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1101', 'kurir'),
-  (3,  'Admin SendIn',  'admin@sendin.id',       '$2y$10$tt.7VY/K8YSQBp4adUhWEOhLWrw/jZJK/3Uc/pnzE67xFMsbOhVle', '0811-2650-0001', 'admin'),
-  (4,  'Dimas Pratama', 'dimas@email.com',       '$2y$10$RFXvcFhNEfPxTv3Ec.RYVuvZAmLdDnzH/NceNVYBKrBnszwSvHqx.', '0813-2244-9900', 'pembeli'),
-  (5,  'Nadia Kusuma',  'nadia@email.com',       '$2y$10$RFXvcFhNEfPxTv3Ec.RYVuvZAmLdDnzH/NceNVYBKrBnszwSvHqx.', '0857-1122-3344', 'pembeli'),
-  (6,  'Joko Kurir',    'joko.kurir@sendin.id',  '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1102', 'kurir'),
-  (7,  'Bagas Kurir',   'bagas.kurir@sendin.id', '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1103', 'kurir'),
-  (8,  'Tono Kurir',    'tono.kurir@sendin.id',  '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1104', 'kurir'),
-  (9,  'Dian Kurir',    'dian.kurir@sendin.id',  '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1105', 'kurir'),
-  (10, 'Rizal Kurir',   'rizal.kurir@sendin.id', '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1106', 'kurir');
+  (1, 'Rina Wijaya',  'rina.wijaya@email.com', '$2y$10$RFXvcFhNEfPxTv3Ec.RYVuvZAmLdDnzH/NceNVYBKrBnszwSvHqx.', '0812-3456-7890', 'pembeli'),
+  (2, 'Budi Santoso', 'budi.kurir@sendin.id',  '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1101', 'kurir'),
+  (3, 'Admin SendIn', 'admin@sendin.id',       '$2y$10$tt.7VY/K8YSQBp4adUhWEOhLWrw/jZJK/3Uc/pnzE67xFMsbOhVle', '0811-2650-0001', 'admin'),
+  (6, 'Joko Kurir',   'joko.kurir@sendin.id',  '$2y$10$wcMy9qhB0hLaUMS12YyLiOtB.PiyaH1od0nSgg2YeDjSgY55lx59C', '0812-9000-1102', 'kurir');
 
--- Kurir mitra (6 armada DIY)
+-- Kurir mitra (2 armada aktif DIY: Budi Santoso & Joko Kurir)
 INSERT IGNORE INTO couriers (id, user_id, vehicle_name, plate_number, capacity_kg, area, lat, lng, is_online, status) VALUES
-  (1, 2,  'Honda Vario',   'AB 4123 XY',  20.00, 'Sleman Selatan',  -7.7755000, 110.3712000, 1, 'mengantar'),
-  (2, 6,  'Motor Matic',   'AB 3180 KL',  20.00, 'Sleman Utara',    -7.7310000, 110.3910000, 1, 'tersedia'),
-  (3, 7,  'Motor Bebek',   'AB 2910 KD',  25.00, 'Kota Yogyakarta', -7.7895000, 110.3690000, 1, 'mengantar'),
-  (4, 8,  'Motor Box',     'AB 5512 MN',  40.00, 'Kota Yogyakarta', -7.7980000, 110.3740000, 1, 'tersedia'),
-  (5, 9,  'Motor Matic',   'AB 6021 PR',  20.00, 'Bantul',          -7.8450000, 110.3610000, 0, 'nonaktif'),
-  (6, 10, 'Mobil Pick Up', 'AB 8820 XY', 300.00, 'Sleman Barat',    -7.7620000, 110.3480000, 1, 'tersedia');
+  (1, 2, 'Honda Vario', 'AB 4123 XY', 20.00, 'Sleman Selatan', -7.7755000, 110.3712000, 1, 'mengantar'),
+  (2, 6, 'Motor Matic', 'AB 3180 KL', 20.00, 'Sleman Utara',   -7.7310000, 110.3910000, 1, 'tersedia');
 
 -- Produk UMKM (5 produk dengan foto .jpeg)
 INSERT IGNORE INTO products (id, store_name, store_address, store_lat, store_lng, category, name, description, price, weight_grams, stock, rating, image_file, is_active) VALUES
@@ -167,7 +153,7 @@ INSERT IGNORE INTO products (id, store_name, store_address, store_lat, store_lng
 -- Tarif otomatis (dasar 0–2 km Rp4.300, per km Rp2.000, per kg Rp1.000)
 INSERT IGNORE INTO tariff_rules (id, base_fee, per_km_fee, per_kg_fee) VALUES (1, 4300, 2000, 1000);
 
--- Contoh pesanan
+-- Contoh pesanan (seluruhnya terhubung ke Rina Wijaya dan kurir Budi / Joko)
 INSERT IGNORE INTO orders (
   id, resi_code, buyer_id, courier_id, product_id, qty, weight_grams, distance_km,
   shipping_fee, total_amount, recipient_name, recipient_phone, delivery_address,
@@ -176,13 +162,13 @@ INSERT IGNORE INTO orders (
   (1, 'SND-20261211-0042', 1, 1, 2, 1, 800, 4.20, 9500, 258500,
    'Rina Wijaya', '0812-3456-7890', 'Jl. Pogung Baru No. 10, Sinduadi, Mlati, Sleman',
    -7.7595000, 110.3765000, 'Rumah pagar hijau sebelah warung kelontong', 'menuju_alamat', 'Hari ini, 14:30 – 15:00', NULL, NULL, NULL, '2026-12-11 13:02:00'),
-  (2, 'SND-20261211-0045', 4, 2, 1, 2, 600, 2.80, 7000, 97000,
-   'Dimas Pratama', '0813-2244-9900', 'Jl. Seturan No. 22, Depok, Sleman',
+  (2, 'SND-20261211-0045', 1, 2, 1, 2, 600, 2.80, 7000, 97000,
+   'Rina Wijaya', '0812-3456-7890', 'Jl. Seturan No. 22, Depok, Sleman',
    -7.7685000, 110.4095000, 'Kos putra gerbang hitam', 'menunggu', 'Hari ini, 15:10 – 15:35', NULL, NULL, NULL, '2026-12-11 13:49:00'),
-  (3, 'SND-20261211-0039', 5, 3, 5, 1, 350, 4.60, 10000, 185000,
-   'Nadia Kusuma', '0857-1122-3344', 'Jl. Magelang Km 5, Sleman',
+  (3, 'SND-20261211-0039', 1, 2, 5, 1, 350, 4.60, 10000, 185000,
+   'Rina Wijaya', '0812-3456-7890', 'Jl. Magelang Km 5, Sleman',
    -7.7488000, 110.3612000, 'Titip di resepsionis kantor', 'dijemput', 'Hari ini, 14:55 – 15:20', NULL, NULL, NULL, '2026-12-11 13:18:00'),
-  (4, 'SND-20261209-0018', 1, 3, 3, 1, 400, 4.00, 9000, 144000,
+  (4, 'SND-20261209-0018', 1, 1, 3, 1, 400, 4.00, 9000, 144000,
    'Rina Wijaya', '0812-3456-7890', 'Jl. Demangan Baru No. 4, Sleman',
    -7.7812000, 110.3915000, 'Rumah teras depan, pagar putih', 'selesai', 'Selesai tepat waktu', NULL, 'Diterima langsung oleh penerima di teras rumah', '2026-12-09 14:42:00', '2026-12-09 13:50:00');
 
@@ -194,8 +180,8 @@ INSERT IGNORE INTO order_timeline (id, order_id, status_label, description, crea
   (4,  1, 'Kurir Budi Santoso sedang menuju alamat Anda',    'Honda Vario AB 4123 XY • Estimasi tiba 14 menit lagi',         '2026-12-11 13:45:00'),
   (5,  2, 'Pesanan dibuat oleh pembeli',                     'Tarif otomatis Rp7.000 dikonfirmasi untuk 2,8 km (0,6 kg)',    '2026-12-11 13:49:00'),
   (6,  2, 'Kurir terdekat (Joko Kurir) ditugaskan otomatis', 'Menuju gerai UMKM Kopi Raka (Jl. Jakal Km 9)',                 '2026-12-11 13:50:00'),
-  (7,  3, 'Kurir terdekat ditugaskan otomatis',              'Bagas Kurir menerima tugas penjemputan otomatis',              '2026-12-11 13:18:00'),
+  (7,  3, 'Kurir terdekat ditugaskan otomatis',              'Joko Kurir menerima tugas penjemputan otomatis',               '2026-12-11 13:18:00'),
   (8,  3, 'Paket dijemput dari Andi Batik',                  'Jl. Malioboro 40 • Berat terverifikasi 350g',                  '2026-12-11 13:35:00'),
   (9,  4, 'Paket dijemput dari Dewi Craft',                  'Jl. Parangtritis 8 • 400g',                                    '2026-12-09 13:55:00'),
-  (10, 4, 'Kurir Bagas menuju alamat Anda',                  'Motor Bebek AB 2910 KD',                                       '2026-12-09 14:15:00'),
+  (10, 4, 'Kurir Budi Santoso menuju alamat Anda',           'Honda Vario AB 4123 XY',                                       '2026-12-09 14:15:00'),
   (11, 4, 'Pesanan tiba & foto bukti terima diunggah',       'Diterima langsung di teras rumah (Foto Saja, Tanpa TTD)',      '2026-12-09 14:42:00');

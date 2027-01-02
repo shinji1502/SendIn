@@ -1,6 +1,4 @@
-/* ==========================================================================
-   SendIn — Storefront & Shared Component Styles (Pure CSS3)
-   ========================================================================== */
+/* Style utama storefront dan komponen bersama SendIn */
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -19,7 +17,7 @@ body {
   line-height: 1.5;
   color: var(--color-text-primary);
   background: var(--color-bg-canvas);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body.bg-surface {
@@ -38,9 +36,16 @@ button, input, select, textarea {
 }
 
 button {
-  cursor: pointer;
   background: none;
   border: none;
+}
+
+a[href], button, summary, select, label[for], [role="button"], [role="tab"] {
+  cursor: pointer;
+}
+
+button:disabled, input:disabled, select:disabled, textarea:disabled {
+  cursor: not-allowed;
 }
 
 img {
@@ -48,12 +53,32 @@ img {
   max-width: 100%;
 }
 
+/* Focus ring kontras tinggi untuk navigasi keyboard */
 :focus-visible {
-  outline: 2px solid var(--color-accent-lime);
+  outline: 2px solid var(--color-text-primary);
   outline-offset: 2px;
 }
 
-/* Container & Utilities */
+.site-footer :focus-visible,
+.kurir-header :focus-visible,
+.admin-sidebar :focus-visible,
+.hero-banner :focus-visible,
+.tariff-card :focus-visible,
+.auth-brand :focus-visible {
+  outline: 2px solid var(--color-accent-lime-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Container dan tipografi */
 .container {
   width: 100%;
   max-width: calc(var(--container-max) + 128px);
@@ -114,9 +139,7 @@ img {
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
-/* ==========================================================================
-   Logo Brand Lockup (Light: Multiply, Dark: Lighten — Full Logo Image Only)
-   ========================================================================== */
+/* Logo SendIn */
 .brand-logo {
   display: inline-flex;
   align-items: center;
@@ -140,9 +163,7 @@ img {
   mix-blend-mode: lighten;
 }
 
-/* ==========================================================================
-   Buttons (SendIn/Button)
-   ========================================================================== */
+/* Tombol */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -176,6 +197,9 @@ img {
 .btn-primary {
   background: var(--color-accent-lime);
   color: var(--color-text-primary);
+}
+
+.hero__ctas .btn-primary {
   box-shadow: var(--shadow-lime);
 }
 
@@ -241,9 +265,7 @@ img {
   transform: none !important;
 }
 
-/* ==========================================================================
-   Status Badges (SendIn/StatusBadge — 5 Indonesian Statuses)
-   ========================================================================== */
+/* Badge status pengiriman */
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -300,14 +322,13 @@ img {
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: var(--radius-full);
+  border-radius: 6px;
   background: var(--color-bg-dark-elevated);
-  border: 1px solid var(--color-accent-lime);
-  color: var(--color-accent-lime-bright);
+  color: #9CA3AF;
   font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .kurir-avatar {
@@ -340,119 +361,175 @@ img {
 .kpi-pill--dark { background: var(--color-bg-dark-elevated); color: var(--color-text-inverse); }
 .kpi-pill--emerald { background: var(--color-status-done-bg); color: var(--color-status-done-text); }
 
-/* ==========================================================================
-   Header & Navigation (Desktop Navbar + Announcement + Mobile Top/Bottom Nav)
-   ========================================================================== */
-.announcement-bar {
-  background: var(--color-bg-dark);
-  color: var(--color-text-inverse);
-  font-size: 12px;
-  padding: 8px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.announcement-bar__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-accent-lime-bright);
-  flex-shrink: 0;
-}
-
-.site-header {
+/* Header kurir menempel di atas saat scroll */
+#app-kurir-header {
   position: sticky;
   top: 0;
-  z-index: 60;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--color-border-default);
+  z-index: 1000;
+}
+
+/* Navbar storefront mengambang (floating white pill) tetap sticky saat scroll */
+.site-header {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1280px, calc(100% - 32px));
+  z-index: 1000;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.10);
+}
+
+.site-header .container {
+  max-width: none;
+  padding-inline: 20px;
+}
+
+/* Beri jarak atas di halaman pembeli non-hero agar konten tidak tertutup navbar */
+body[data-layout="buyer"]:not([data-active-nav="beranda"]) {
+  padding-top: 84px;
+}
+
+/* Jarak scroll agar judul section tidak ketutup navbar mengambang */
+#beranda,
+#kategori,
+#katalog {
+  scroll-margin-top: 96px;
 }
 
 .navbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  height: 72px;
+  gap: 16px;
+  height: 62px;
 }
 
 .navbar__left {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 22px;
+  min-width: 0;
 }
 
 .navbar__links {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 6px;
 }
 
 .navbar__link {
   font-size: 14px;
   font-weight: 500;
   color: var(--color-text-secondary);
-  transition: color var(--transition-fast);
-  position: relative;
+  padding: 6px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: color var(--transition-fast), background var(--transition-fast);
 }
 
-.navbar__link:hover, .navbar__link.is-active {
+.navbar__link:hover {
+  color: var(--color-text-primary);
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.navbar__link.is-active {
+  background: rgba(184, 230, 46, 0.35);
   color: var(--color-text-primary);
   font-weight: 600;
 }
 
-.navbar__link.is-active::after {
-  content: '';
-  position: absolute;
-  left: 0; right: 0; bottom: -6px;
-  height: 3px;
-  border-radius: 99px;
-  background: var(--color-accent-lime);
-}
-
 .navbar__search {
-  flex: 1;
-  max-width: 360px;
+  flex: 0 1 320px;
+  max-width: 340px;
+  min-width: 180px;
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-full);
-  padding: 9px 16px;
+  background: #F3F4F6;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+
+.navbar__search:focus-within {
+  border-color: var(--color-bg-dark);
+  background: var(--color-bg-canvas);
 }
 
 .navbar__search input {
   width: 100%;
   border: none;
   background: transparent;
-  outline: none;
   font-size: 13px;
+}
+
+.navbar__search input:focus {
+  outline: 2px solid transparent;
 }
 
 .navbar__actions {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
+}
+
+.navbar__user-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-dark);
+  color: var(--color-text-inverse);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  transition: background var(--transition-fast);
+}
+
+.navbar__user-btn:hover {
+  background: var(--color-bg-dark-elevated);
+}
+
+.navbar__logout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.navbar__logout-btn:hover {
+  color: var(--color-status-cancel-text);
+  background: rgba(220, 38, 38, 0.08);
 }
 
 .icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 14px;
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: transparent;
   color: var(--color-text-primary);
   font-weight: 600;
   transition: background var(--transition-fast);
 }
 
-.icon-btn:hover { background: var(--color-border-default); }
+.icon-btn:hover { background: #F3F4F6; }
 
 .cart-count {
   display: inline-flex;
@@ -468,22 +545,29 @@ img {
   font-weight: 700;
 }
 
-.portal-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: var(--radius-full);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-default);
-  font-size: 12px;
+/* Banner peringatan jika database terputus (tampil jelas tepat di bawah floating navbar) */
+.db-warn-banner {
+  position: fixed;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1280px, calc(100% - 32px));
+  z-index: 999;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 13px;
+  text-align: center;
   font-weight: 600;
+  box-shadow: 0 8px 20px rgba(15, 17, 21, 0.12);
 }
 
 .mobile-menu-btn {
   display: none;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
@@ -534,23 +618,64 @@ img {
   background: var(--color-accent-lime);
 }
 
-/* ==========================================================================
-   [01] Hero Banner — Full-Bleed Jet Black & Electric Lime Editorial
-   ========================================================================== */
+/* Pembungkus hero + 4 kartu fitur agar pas 1 layar penuh di desktop */
+.hero-fold-wrapper {
+  display: block;
+  min-height: auto;
+}
+
+@media (min-width: 1024px) {
+  .hero-fold-wrapper {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hero-fold-wrapper .hero-banner {
+    flex: 1;
+    height: auto;
+    min-height: 460px;
+    display: flex;
+    align-items: center;
+    padding: 120px 0 76px;
+  }
+
+  .hero-fold-wrapper .hero-banner__bg-img {
+    top: 76px;
+    height: calc(100% - 80px);
+  }
+
+  .hero-fold-wrapper .value-strip-section {
+    flex-shrink: 0;
+    padding: 20px 0 36px;
+  }
+}
+
+/* Hero banner beranda (proporsional agar hero + 4 kartu fitur muat di viewport pertama) */
 .hero-banner {
   position: relative;
-  min-height: 540px;
-  height: clamp(500px, 42vw, 620px);
+  min-height: 460px;
+  height: clamp(470px, 68vh, 560px);
   display: flex;
   align-items: center;
   background-color: #0F1115;
-  background-image: url('../images/hero-umkm.jpeg');
-  background-position: right center;
-  background-size: auto 100%;
-  background-repeat: no-repeat;
   color: var(--color-text-inverse);
   overflow: hidden;
-  padding-block: 56px;
+  padding: 96px 0 56px;
+}
+
+.hero-banner__bg-img {
+  position: absolute;
+  top: 72px;
+  right: 0;
+  height: calc(100% - 76px);
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  object-position: right center;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .hero-banner::before {
@@ -568,9 +693,30 @@ img {
   z-index: 1;
 }
 
+/* Gradasi putih tipis di bagian bawah hero agar menyatu mulus ke area putih */
+.hero-banner::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 68px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.04) 22%,
+    rgba(255, 255, 255, 0.16) 45%,
+    rgba(255, 255, 255, 0.42) 68%,
+    rgba(255, 255, 255, 0.78) 86%,
+    #ffffff 100%
+  );
+}
+
 .hero-banner > .container {
   position: relative;
-  z-index: 2;
+  z-index: 3;
 }
 
 .hero-banner__content {
@@ -579,11 +725,11 @@ img {
 
 .hero__title {
   font-family: var(--font-display);
-  font-size: clamp(34px, 4.2vw, 56px);
+  font-size: clamp(32px, 3.8vw, 52px);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.02em;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .hero__title span {
@@ -593,10 +739,10 @@ img {
 
 .hero__desc {
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.55;
   color: #D1D5DB;
   max-width: 470px;
-  margin-bottom: 28px;
+  margin-bottom: 22px;
 }
 
 .hero__ctas {
@@ -605,11 +751,14 @@ img {
   gap: 14px;
 }
 
-/* ==========================================================================
-   Storefront Sections (Value Strip, Categories, Product Grid, Split Banners)
-   ========================================================================== */
+/* Bagian konten beranda */
 .section {
   padding-block: 44px;
+}
+
+.value-strip-section {
+  padding-top: 14px;
+  padding-bottom: 16px;
 }
 
 .section-header {
@@ -623,14 +772,14 @@ img {
 .value-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 .value-card {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 18px;
+  padding: 15px 18px;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
@@ -659,7 +808,6 @@ img {
   color: var(--color-text-secondary);
 }
 
-/* Category Row */
 .category-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -690,17 +838,16 @@ img {
   height: 50px;
   border-radius: 50%;
   background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-default);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--shadow-card);
 }
 
 .category-card.is-active .category-card__icon {
   background: var(--color-accent-lime);
 }
 
-/* Product Grid */
 .product-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -715,7 +862,6 @@ img {
   border-radius: var(--radius-lg);
   padding: 12px;
   gap: 10px;
-  box-shadow: var(--shadow-card);
   transition: transform var(--transition-fast), border-color var(--transition-fast);
 }
 
@@ -815,7 +961,7 @@ img {
   font-weight: 800;
 }
 
-/* Split Highlight Banners — Full-Bleed Background Images */
+/* Banner promo dua kolom */
 .split-banners {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -911,23 +1057,6 @@ img {
 
 .footer-col__links a:hover { color: var(--color-accent-lime-bright); }
 
-.footer-track-form {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.footer-track-form input {
-  flex: 1;
-  min-width: 0;
-  background: var(--color-bg-dark-elevated);
-  border: 1px solid var(--color-border-dark);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
-  color: var(--color-text-inverse);
-  font-size: 13px;
-}
-
 .footer-bottom {
   border-top: 1px solid var(--color-border-dark);
   padding-top: 22px;
@@ -940,9 +1069,7 @@ img {
   gap: 12px;
 }
 
-/* ==========================================================================
-   [02] Login / Daftar & Akun Demo
-   ========================================================================== */
+/* Halaman login dan daftar */
 .auth-split {
   min-height: 100vh;
   display: grid;
@@ -1046,7 +1173,6 @@ img {
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-xl);
   padding: 36px;
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1096,7 +1222,8 @@ img {
 }
 
 .form-input:focus, .form-select:focus, .form-textarea:focus {
-  outline: none;
+  outline: 2px solid var(--color-bg-dark);
+  outline-offset: 1px;
   border-color: var(--color-bg-dark);
   background: var(--color-bg-canvas);
 }
@@ -1138,9 +1265,7 @@ img {
   background: var(--color-accent-lime-soft);
 }
 
-/* ==========================================================================
-   [03] Detail Produk & Checkout Otomatis
-   ========================================================================== */
+/* Halaman detail produk dan checkout */
 .breadcrumb {
   font-size: 12px;
   color: var(--color-text-secondary);
@@ -1159,7 +1284,6 @@ img {
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-xl);
   padding: 24px;
-  box-shadow: var(--shadow-card);
 }
 
 .card-surface {
@@ -1193,16 +1317,16 @@ img {
 .qty-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   background: var(--color-bg-canvas);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-md);
-  padding: 6px 12px;
+  padding: 4px 6px;
 }
 
 .qty-stepper button {
-  width: 28px;
-  height: 28px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: var(--radius-sm);
   font-weight: 700;
   font-size: 16px;
@@ -1262,9 +1386,7 @@ img {
   box-shadow: 0 -6px 24px rgba(15, 17, 21, 0.08);
 }
 
-/* ==========================================================================
-   [04] Daftar Pesanan Saya
-   ========================================================================== */
+/* Halaman daftar pesanan */
 .filter-tabs {
   display: flex;
   gap: 8px;
@@ -1275,6 +1397,7 @@ img {
 .filter-tabs::-webkit-scrollbar { display: none; }
 
 .filter-tab {
+  min-height: 40px;
   padding: 9px 16px;
   border-radius: var(--radius-full);
   background: var(--color-bg-canvas);
@@ -1297,7 +1420,6 @@ img {
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-xl);
   padding: 20px 24px;
-  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1376,9 +1498,7 @@ img {
   gap: 8px;
 }
 
-/* ==========================================================================
-   [05] Pelacakan Kiriman Real-Time (Stepper + Timeline + Foto POD)
-   ========================================================================== */
+/* Halaman pelacakan kiriman */
 .tracking-header-bar {
   display: flex;
   align-items: center;
@@ -1606,9 +1726,7 @@ img {
   border-radius: 5px;
 }
 
-/* ==========================================================================
-   Custom Leaflet Map Pins (Matching Figma SendIn/MapPin 40x40px)
-   ========================================================================== */
+/* Pin peta kustom Leaflet */
 .sendin-pin {
   width: 40px;
   height: 40px;
@@ -1634,7 +1752,16 @@ img {
   border: 2.5px solid #B8E62E;
 }
 
-/* Native <dialog> Modal & Toast */
+/* Modal dialog dan notifikasi toast */
+[data-close-dialog] {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+}
+
 dialog.sendin-modal {
   margin: auto;
   border: none;
@@ -1662,7 +1789,7 @@ dialog.sendin-modal::backdrop {
   position: fixed;
   right: 20px;
   bottom: 24px;
-  z-index: 100;
+  z-index: 1200;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1696,14 +1823,29 @@ dialog.sendin-modal::backdrop {
   padding: 12px;
 }
 
-/* ==========================================================================
-   Responsive Breakpoints (Tablet & Mobile 390px down to 360px)
-   ========================================================================== */
+/* Breakpoint tablet dan mobile */
 @media (max-width: 1180px) {
   .container { padding-inline: 28px; }
   .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .footer-grid { grid-template-columns: 1.3fr 1fr 1fr; gap: 32px; }
+}
+
+@media (max-width: 1040px) {
+  .navbar__left { gap: 14px; }
+  .navbar__link { padding: 6px 10px; font-size: 13px; }
+  .navbar__search { max-width: 220px; min-width: 140px; }
+}
+
+/* Tablet portrait: pindahkan search ke baris bawah agar navbar tidak sesak */
+@media (max-width: 860px) {
+  .navbar { gap: 10px; }
+  .navbar__left { gap: 10px; }
+  .navbar__links { gap: 4px; }
+  .navbar__link { padding: 6px 9px; font-size: 13px; }
+  .navbar__search { display: none; }
+  .mobile-search-bar { display: block; padding: 0 16px 12px; }
+  .navbar__user-btn { padding: 7px 11px; font-size: 12px; }
 }
 
 @media (max-width: 900px) {
@@ -1727,9 +1869,16 @@ dialog.sendin-modal::backdrop {
     height: auto;
     min-height: 0;
     align-items: flex-start;
-    padding-block: 36px 250px;
-    background-position: center bottom;
-    background-size: 100% auto;
+    padding: 108px 0 250px;
+  }
+  .hero-banner__bg-img {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    object-position: center bottom;
   }
   .hero-banner::before {
     background: linear-gradient(
@@ -1746,16 +1895,29 @@ dialog.sendin-modal::backdrop {
 @media (max-width: 680px) {
   body.has-bottom-nav { padding-bottom: 84px; }
   body.has-sticky-cta { padding-bottom: 128px; }
+  body[data-layout="buyer"]:not([data-active-nav="beranda"]) { padding-top: 74px; }
 
   .container { padding-inline: 16px; }
   .container-narrow { padding-inline: 16px; }
 
-  .announcement-bar { display: none; }
-  .navbar { height: 58px; }
-  .navbar__links, .navbar__search, .navbar__login-btn, .portal-switcher { display: none; }
+  .site-header {
+    top: 10px;
+    width: calc(100% - 20px);
+    border-radius: 16px;
+  }
+  .site-header .container { padding-inline: 12px; }
+  .navbar { height: 56px; }
+  .navbar__links, .navbar__search, .navbar__login-btn { display: none; }
   .mobile-menu-btn { display: inline-flex; }
-  .mobile-search-bar { display: block; }
+  .mobile-search-bar { display: block; padding: 0 12px 12px; }
   .mobile-bottom-nav { display: flex; }
+
+  .hero-banner { padding: 136px 0 250px; }
+
+  /* Pastikan area sentuh tombol di layar HP minimal 44px */
+  .btn-sm, .filter-tab { min-height: 44px; }
+  .icon-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+  .db-warn-banner { top: 126px; width: calc(100% - 20px); }
 
   .site-header .brand-logo__img { height: 30px !important; }
   .kurir-header .brand-logo__img { height: 30px !important; }
@@ -1812,4 +1974,27 @@ dialog.sendin-modal::backdrop {
 
   .footer-grid { grid-template-columns: 1fr; gap: 22px; }
   .toast-container { left: 16px; right: 16px; bottom: 86px; }
+}
+
+/* Chip pilihan cepat pada modal alasan gagal & bukti terima */
+.note-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.note-chip {
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.note-chip.is-active {
+  background: var(--color-accent-lime-soft);
+  border-color: var(--color-accent-lime);
+  color: var(--color-text-accent-on-white);
 }
